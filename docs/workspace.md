@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [协议](protocol.md)
 
-当前骨架包含 10 个 Rust 库包。每个包在 `src/lib.rs` 中标出子模块及其职责，便于后续逐个实现。首次阅读可从 [宿主](../crates/host/src/lib.rs) 进入，再看 [会话](../crates/session/src/lib.rs) 和 [NES 平台](../platforms/nes/src/lib.rs)。
+工作区包含 10 个 Rust 库包。每个包在 `src/lib.rs` 中标出子模块及其职责，便于后续逐个实现。首次阅读可从 [宿主](../crates/host/src/lib.rs) 进入，再看 [会话](../crates/session/src/lib.rs) 和 [NES 平台](../platforms/nes/src/lib.rs)。
 
 ## 最重要的依赖方向
 
@@ -65,7 +65,7 @@ cargo build --workspace --frozen
 cargo doc --workspace --no-deps --frozen
 ```
 
-格式检查需要 rustfmt。生成的文档位于本地 `target/doc/` 目录。当前工作区只含库，尚无可运行的命令行程序。构建成功只能确认清单与 Rust 模块声明可编译，运行行为需按后续计划单独验证。
+格式检查需要 rustfmt。生成的文档位于本地 `target/doc/` 目录。[首轮运行指南](first-round.md)介绍 rae-host 诊断命令、测试范围和接口限制。未实现的子模块保留设计声明。
 
 ## 与竞技场协作
 

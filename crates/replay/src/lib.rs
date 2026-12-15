@@ -26,7 +26,9 @@ fn first_corrupt_row_is_reported() {
         ram: vec![x].into_boxed_slice(),
     };
     assert_eq!(
-        verify(&[row(3), row(2)], |mask| Ok::<_, ()>(vec![mask].into_boxed_slice())),
+        verify(&[row(3), row(2)], |mask| Ok::<_, ()>(
+            vec![mask].into_boxed_slice()
+        )),
         Err(2)
     );
 }

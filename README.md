@@ -4,11 +4,11 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
-> **项目阶段 · Rust 工作区骨架 0.1**
+> **项目阶段 · 首轮开发 · NES 诊断核心**
 >
-> 已建立 10 个 Rust 库包，覆盖通用硬件、NES 平台、观察、回放和宿主等边界。尚未实现芯片模拟，不能运行游戏。
+> 已实现严格的 NROM 子集、17 个操作码、单手柄、只读 RAM、逐帧控制与重放验证。当前仅用于无画面的诊断程序，尚不支持一般商业游戏。
 
-**[工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行首个实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [宿主](crates/host/src/lib.rs)、[会话](crates/session/src/lib.rs) 或 [NES 平台](platforms/nes/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 
@@ -43,7 +43,7 @@ flowchart TD
 
 ## 第一块试验平台
 
-首个目标为 **NTSC NES、单手柄、标准 NROM 卡带子集**。选择一个可授权使用的测试程序，证明“运行、观察、输入、重放”四件事相互一致，再考虑其他卡带、MD、SNES 和具体街机基板。所有平台均处于规划阶段。
+首个目标为 **NTSC NES、单手柄、标准 NROM 卡带子集**。选择一个可授权使用的测试程序，证明“运行、观察、输入、重放”四件事相互一致，再考虑其他卡带、MD、SNES 和具体街机基板。目前已能执行仓库自带的诊断程序。
 
 配套项目 [Retro AI Arena](https://github.com/rshi0212/retro-ai-arena) 负责接入模型、组织比赛、验证通关与排名。两边只共享版本化的环境协议，各自可以独立发布。
 

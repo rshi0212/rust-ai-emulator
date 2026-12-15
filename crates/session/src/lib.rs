@@ -151,7 +151,10 @@ mod tests {
             assert_eq!(s.advance(step(0, 0, mask, 1, 1)), Err(Error::InvalidStep));
         }
         for (hold, span) in [(0, 1), (2, 1), (1, 241), (0, 0)] {
-            assert_eq!(s.advance(step(0, 0, 1, hold, span)), Err(Error::InvalidStep));
+            assert_eq!(
+                s.advance(step(0, 0, 1, hold, span)),
+                Err(Error::InvalidStep)
+            );
         }
         assert_eq!(s.advance(step(0, 0, 2, 1, 1)), Err(Error::Fault(())));
         assert_eq!(s.observe().bytes(), &[0]);

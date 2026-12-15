@@ -40,7 +40,13 @@ fn nrom_256_maps_both_banks_and_mirrors_work_ram() {
 #[test]
 fn unsupported_instruction_or_rom_write_stops() {
     for (code, expected) in [
-        ([0x02, 0, 0], Error::Opcode { pc: 0x8000, opcode: 2 }),
+        (
+            [0x02, 0, 0],
+            Error::Opcode {
+                pc: 0x8000,
+                opcode: 2,
+            },
+        ),
         ([0x8d, 0, 0x80], Error::Write(0x8000)),
         ([0xad, 0, 0x40], Error::Read(0x4000)),
     ] {

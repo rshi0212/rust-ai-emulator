@@ -33,11 +33,7 @@ fn parse_step(words: &[&str]) -> Option<Step> {
     })
 }
 
-pub fn serve(
-    console: Console,
-    mut input: impl BufRead,
-    mut output: impl Write,
-) -> io::Result<()> {
+pub fn serve(console: Console, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut session = Session::new(console);
     writeln!(output, "{HELLO}")?;
     loop {
