@@ -1,4 +1,4 @@
-//! NTSC registers and frame-boundary renderer. No raster splits or sprite hit timing.
+//! NTSC registers and frame-boundary renderer. Approximate sprite zero timing at instruction boundaries.
 
 use crate::Cartridge;
 pub const WIDTH: usize = 256;
@@ -13,6 +13,7 @@ pub(crate) struct Ppu {
     dot: u32,
     odd: bool,
     vblank: bool,
+    hit: bool,
     nmi: bool,
     ctrl: u8,
     mask: u8,
@@ -33,6 +34,7 @@ impl Ppu {
             dot: 0,
             odd: false,
             vblank: false,
+            hit: false,
             nmi: false,
             ctrl: 0,
             mask: 0,
@@ -53,6 +55,9 @@ impl Ppu {
     }
 
     pub fn advance(&mut self, cycles: u16, cart: &mut Cartridge) -> bool {
+        if !self.hit && self.mask & 0x18 == 0x18 {
+            self.check_sprite_zero(cart, self.dot + u32::from(cycles) * 3);
+        }
         if cart.mapper() == crate::Mapper::Mmc3 && self.mask & 0x18 != 0 {
             let edge = match self.ctrl & 0x38 {
                 8 => 260,
@@ -79,6 +84,7 @@ impl Ppu {
         }
         if previous < END && self.dot >= END {
             self.vblank = false;
+            self.hit = false;
         }
         let length = FRAME - u32::from(self.odd && self.mask & 0x18 != 0);
         if self.dot >= length {
@@ -126,7 +132,7 @@ impl Ppu {
         match reg {
             2 => {
                 self.second = false;
-                u8::from(std::mem::take(&mut self.vblank)) << 7
+                (u8::from(std::mem::take(&mut self.vblank)) << 7) | (u8::from(self.hit) << 6)
             }
             4 => self.oam[self.oam_addr as usize],
             7 => {
@@ -208,6 +214,54 @@ impl Ppu {
         ((attr >> shift) & 3) * 4 + dot
     }
 
+    fn sprite_tile(&self, obj: &[u8], height: usize, mut row: usize) -> (usize, usize) {
+        if obj[2] & 128 != 0 {
+            row = height - 1 - row;
+        }
+        let tile = obj[1] as usize;
+        let tile = if height == 16 {
+            (tile & 1) * 256 + (tile & 254) + row / 8
+        } else {
+            tile + ((self.ctrl as usize & 8) << 5)
+        };
+        (tile, row)
+    }
+
+    // Check only the portion of sprite zero swept by this instruction or DMA.
+    // A visible dot is x + 1. Priority and palette colour are immaterial.
+    fn check_sprite_zero(&mut self, cart: &Cartridge, end: u32) {
+        let obj = &self.oam[..4];
+        let top = u32::from(obj[0]) + 1;
+        let height = if self.ctrl & 32 != 0 { 16 } else { 8 };
+        let end_line = (top + height).min(240);
+        if end < top * 341 || self.dot >= end_line * 341 {
+            return;
+        }
+        let left = u32::from(obj[3]);
+        for line in top.max(self.dot / 341)..end_line.min(end / 341 + 1) {
+            let start = line * 341 + 1;
+            let first = left.max((self.dot + 1).saturating_sub(start));
+            let limit = (left + 8).min(255).min((end + 1).saturating_sub(start));
+            if first >= limit {
+                continue;
+            }
+            let (tile, row) = self.sprite_tile(obj, height as usize, (line - top) as usize);
+            for x in first..limit {
+                if x < 8 && self.mask & 6 != 6 {
+                    continue;
+                }
+                let offset = (x - left) as usize;
+                let col = if obj[2] & 64 == 0 { offset } else { 7 - offset };
+                if Self::pattern(cart, tile, col, row) != 0
+                    && self.background(cart, x as usize, line as usize) != 0
+                {
+                    self.hit = true;
+                    return;
+                }
+            }
+        }
+    }
+
     /// A read-only snapshot, one six-bit palette index per pixel.
     pub fn render(&self, cart: &Cartridge) -> Vec<u8> {
         let mut pixels = vec![0; WIDTH * HEIGHT];
@@ -230,16 +284,7 @@ impl Ppu {
                         break;
                     }
                     let attr = obj[2];
-                    let mut row = y - top;
-                    if attr & 128 != 0 {
-                        row = height - 1 - row;
-                    }
-                    let tile = obj[1] as usize;
-                    let tile = if height == 16 {
-                        (tile & 1) * 256 + (tile & 254) + row / 8
-                    } else {
-                        tile + ((self.ctrl as usize & 8) << 5)
-                    };
+                    let (tile, row) = self.sprite_tile(obj, height, y - top);
                     for offset in 0..8 {
                         let x = obj[3] as usize + offset;
                         if x >= WIDTH || occupied[x] || (x < 8 && self.mask & 4 == 0) {
@@ -333,5 +378,62 @@ mod tests {
         assert_eq!(p.render(&cart)[WIDTH + 15], 33);
         p.oam[2] = 32;
         assert_eq!(p.render(&cart)[WIDTH + 8], 4);
+    }
+
+    fn collision_fixture(x: u8, attr: u8) -> (Ppu, Cartridge) {
+        let mut rom = diagnostic_image();
+        let chr = 16 + 16384;
+        rom[chr..chr + 48].fill(0);
+        rom[chr + 16..chr + 24].fill(255);
+        rom[chr + 32] = 0x80;
+        let mut p = Ppu::new();
+        p.mask = 0x1e;
+        p.nametable.fill(1);
+        p.oam[..4].copy_from_slice(&[0, 2, attr, x]);
+        (p, load(&rom).unwrap())
+    }
+
+    #[test]
+    fn sprite_zero_is_sticky_until_prerender() {
+        let (mut p, mut cart) = collision_fixture(9, 32);
+        p.advance(116, &mut cart);
+        assert_eq!(p.read(2, &cart), 0);
+        p.advance(1, &mut cart);
+        assert_eq!(p.read(2, &cart), 0x40);
+        p.vblank = true;
+        assert_eq!(p.read(2, &cart), 0xc0);
+        assert_eq!(p.read(2, &cart), 0x40);
+        p.dot = END - 2;
+        p.advance(1, &mut cart);
+        assert_eq!(p.read(2, &cart), 0);
+    }
+
+    #[test]
+    fn collision_respects_masks_transparency_and_last_column() {
+        for (x, mask, expected) in [
+            (0, 0x1e, true), (0, 0x1a, false), (0, 0x1c, false),
+            (8, 0x18, true), (8, 8, false), (8, 16, false),
+            (254, 0x1e, true), (255, 0x1e, false),
+        ] {
+            let (mut p, mut cart) = collision_fixture(x, 0);
+            p.mask = mask;
+            p.advance(514, &mut cart);
+            assert_eq!(p.hit, expected);
+        }
+        let (mut p, mut cart) = collision_fixture(8, 0);
+        p.nametable.fill(0);
+        p.advance(514, &mut cart);
+        assert!(!p.hit);
+    }
+
+    #[test]
+    fn flipped_tall_sprite_hits_only_its_last_row() {
+        let (mut p, mut cart) = collision_fixture(8, 0xc0);
+        p.ctrl = 32;
+        p.dot = 16 * 341;
+        p.advance(5, &mut cart);
+        assert!(!p.hit);
+        p.advance(1, &mut cart);
+        assert!(p.hit);
     }
 }
