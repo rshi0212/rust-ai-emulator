@@ -9,7 +9,7 @@ fn rejects_truncation_extra_bytes_and_unsupported_boards() {
     let mut extra = image.clone();
     extra.push(0);
     assert_eq!(load(&extra), Err(Error::Length));
-    for (at, value) in [(4, 0), (5, 0), (6, 4), (6, 16), (7, 8), (9, 1)] {
+    for (at, value) in [(4, 0), (5, 2), (6, 4), (6, 16), (7, 8), (9, 1)] {
         let mut other = image.clone();
         other[at] = value;
         assert_eq!(load(&other), Err(Error::UnsupportedBoard));

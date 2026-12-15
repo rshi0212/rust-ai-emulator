@@ -1,4 +1,4 @@
-//! Original instruction-level NTSC NROM core. See docs/second-round.md for limits.
+//! Original instruction-level NTSC core. See docs/third-round.md for limits.
 
 pub mod bus;
 pub mod controller;
@@ -6,12 +6,14 @@ pub mod cpu;
 mod diagnostic;
 pub mod ines;
 pub mod machine;
+pub mod mapper;
 pub mod nrom;
 pub mod ppu;
 pub mod apu {}
 
 pub use ines::load;
 pub use machine::Nes;
+pub use mapper::{Cartridge, Mapper};
 pub use nrom::Nrom;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,5 +47,21 @@ pub fn diagnostic_image() -> Vec<u8> {
     ];
     image[16..16 + code.len()].copy_from_slice(&code);
     diagnostic::add_scene(&mut image);
+    image
+}
+
+/// Generate a public research variant. The CPU program changes its read count,
+/// progress operand, drawing operand and clock noise. No host-side movement.
+pub fn challenge_image(id: u8) -> Vec<u8> {
+    let mut image = diagnostic_image();
+    let program = &mut image[16..16+16384];
+    let offset = 0x80 + 3 * (id >> 3);
+    program[16] = 1 + (id.wrapping_mul(5).wrapping_add(3) & 7);
+    program[28] = offset;
+    program[0x186] = offset;
+    // Every other frame changes $35 even when no action is taken. This
+    // defeats a single-frame idle baseline. Continue at the sprite routine.
+    let noise = [0xa5,0x21,0x29,1,0xd0,2,0xe6,0x35,0x4c,0x80,0x81];
+    program[31..31+noise.len()].copy_from_slice(&noise);
     image
 }

@@ -1,6 +1,6 @@
 //! One NTSC instance with all mutable state private to the instance.
 
-use crate::{bus::Bus, cpu::Cpu, Error, Nrom};
+use crate::{bus::Bus, cpu::Cpu, Error, Cartridge};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nes {
@@ -10,7 +10,7 @@ pub struct Nes {
 }
 
 impl Nes {
-    pub fn cold(cart: Nrom) -> Self {
+    pub fn cold(cart: Cartridge) -> Self {
         Self {
             cpu: Cpu::new(cart.reset()),
             bus: Bus::new(cart),

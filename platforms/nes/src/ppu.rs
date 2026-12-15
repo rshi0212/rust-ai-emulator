@@ -1,6 +1,6 @@
 //! NTSC registers and frame-boundary renderer. No raster splits or sprite hit timing.
 
-use crate::Nrom;
+use crate::Cartridge;
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 240;
 
@@ -71,7 +71,7 @@ impl Ppu {
         false
     }
 
-    fn nt(cart: &Nrom, addr: usize) -> usize {
+    fn nt(cart: &Cartridge, addr: usize) -> usize {
         let page = if cart.vertical_mirroring() {
             addr >> 10
         } else {
@@ -88,7 +88,7 @@ impl Ppu {
         }
     }
 
-    fn at(&self, cart: &Nrom, addr: usize) -> u8 {
+    fn at(&self, cart: &Cartridge, addr: usize) -> u8 {
         match addr {
             0..=0x1fff => cart.chr()[addr],
             0x2000..=0x3eff => self.nametable[Self::nt(cart, addr)],
@@ -102,7 +102,7 @@ impl Ppu {
         old as usize
     }
 
-    pub fn read(&mut self, reg: u16, cart: &Nrom) -> u8 {
+    pub fn read(&mut self, reg: u16, cart: &Cartridge) -> u8 {
         match reg {
             2 => {
                 self.second = false;
@@ -123,7 +123,7 @@ impl Ppu {
         }
     }
 
-    pub fn write(&mut self, reg: u16, value: u8, cart: &Nrom) {
+    pub fn write(&mut self, reg: u16, value: u8, cart: &mut Cartridge) {
         match reg {
             0 => {
                 self.nmi |= self.vblank && self.ctrl & 0x80 == 0 && value & 0x80 != 0;
@@ -150,7 +150,7 @@ impl Ppu {
             7 => {
                 let addr = self.increment();
                 match addr {
-                    0..=0x1fff => {} // CHR-ROM
+                    0..=0x1fff => cart.write_chr(addr, value),
                     0x2000..=0x3eff => self.nametable[Self::nt(cart, addr)] = value,
                     _ => self.palette[Self::pal(addr)] = value & 63,
                 }
@@ -159,7 +159,7 @@ impl Ppu {
         }
     }
 
-    fn pattern(cart: &Nrom, tile: usize, x: usize, y: usize) -> usize {
+    fn pattern(cart: &Cartridge, tile: usize, x: usize, y: usize) -> usize {
         let base = tile * 16 + (y & 7);
         let shift = 7 - (x & 7);
         let lo = (cart.chr()[base] >> shift) & 1;
@@ -167,7 +167,7 @@ impl Ppu {
         usize::from(lo | (hi << 1))
     }
 
-    fn background(&self, cart: &Nrom, x: usize, y: usize) -> usize {
+    fn background(&self, cart: &Cartridge, x: usize, y: usize) -> usize {
         if self.mask & 8 == 0 || (x < 8 && self.mask & 2 == 0) {
             return 0;
         }
@@ -189,7 +189,7 @@ impl Ppu {
     }
 
     /// A read-only snapshot, one six-bit palette index per pixel.
-    pub fn render(&self, cart: &Nrom) -> Vec<u8> {
+    pub fn render(&self, cart: &Cartridge) -> Vec<u8> {
         let mut pixels = vec![0; WIDTH * HEIGHT];
         let height = if self.ctrl & 32 != 0 { 16 } else { 8 };
         let filter = if self.mask & 1 != 0 { 0x30 } else { 0x3f };
@@ -252,10 +252,10 @@ mod tests {
 
     #[test]
     fn status_and_nmi_have_distinct_lifetimes() {
-        let cart = load(&diagnostic_image()).unwrap();
+        let mut cart = load(&diagnostic_image()).unwrap();
         let mut p = Ppu::new();
         p.dot = START - 1;
-        p.write(0, 128, &cart);
+        p.write(0, 128, &mut cart);
         assert!(!p.tick(2));
         assert!(p.take_nmi());
         assert!(!p.take_nmi());
@@ -271,24 +271,24 @@ mod tests {
         let mut rom = diagnostic_image();
         for vertical in [false, true] {
             rom[6] = u8::from(vertical);
-            let cart = load(&rom).unwrap();
+            let mut cart = load(&rom).unwrap();
             let mut p = Ppu::new();
-            let address = |p: &mut Ppu, a: u16| {
-                p.write(6, (a >> 8) as u8, &cart);
-                p.write(6, a as u8, &cart);
+            let address = |p: &mut Ppu, cart: &mut Cartridge, a: u16| {
+                p.write(6, (a >> 8) as u8, cart);
+                p.write(6, a as u8, cart);
             };
-            address(&mut p, 0x2000);
-            p.write(7, 99, &cart);
-            address(&mut p, if vertical { 0x2800 } else { 0x2400 });
+            address(&mut p, &mut cart, 0x2000);
+            p.write(7, 99, &mut cart);
+            address(&mut p, &mut cart, if vertical { 0x2800 } else { 0x2400 });
             assert_eq!(p.read(7, &cart), 0);
             assert_eq!(p.read(7, &cart), 99);
-            address(&mut p, 0x3f10);
-            p.write(7, 0xff, &cart);
-            address(&mut p, 0x3f00);
+            address(&mut p, &mut cart, 0x3f10);
+            p.write(7, 0xff, &mut cart);
+            address(&mut p, &mut cart, 0x3f00);
             assert_eq!(p.read(7, &cart), 63);
-            p.write(0, 4, &cart);
-            address(&mut p, 0x2400);
-            p.write(7, 5, &cart);
+            p.write(0, 4, &mut cart);
+            address(&mut p, &mut cart, 0x2400);
+            p.write(7, 5, &mut cart);
             assert_eq!(p.address, 0x2420);
         }
     }

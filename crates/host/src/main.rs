@@ -1,12 +1,18 @@
 use rae_host::{serve_mode, Console};
-use rae_nes::{diagnostic_image, ines, load, Nes};
+use rae_nes::{challenge_image, diagnostic_image, ines, load, Nes};
 use std::io::{self, Read};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let research = args.first().is_some_and(|arg| arg == "--research");
+    let mut challenge = None;
     let image = match &args[usize::from(research)..] {
         [mode] if mode == "--demo" => diagnostic_image(),
+        [mode, value] if mode == "--challenge" => {
+            let id = value.to_str().and_then(|s|s.parse::<u8>().ok()).ok_or("challenge id must be 0..255")?;
+            challenge = Some(id);
+            challenge_image(id)
+        }
         [mode, path] if mode == "--rom" => {
             let mut bytes = Vec::new();
             std::fs::File::open(path)
@@ -14,9 +20,12 @@ fn main() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             bytes
         }
-        _ => return Err("usage: rae-host [--research] --demo | --rom <path>".into()),
+        _ => return Err("usage: rae-host [--research] (--demo | --challenge ID | --rom <path>)".into()),
     };
     let cart = load(&image).map_err(|e| format!("iNES: {e:?}"))?;
+    if let Some(id) = challenge {
+        println!("CHALLENGE/1 {id}");
+    }
     serve_mode(
         Console(Nes::cold(cart)),
         io::stdin().lock(),
