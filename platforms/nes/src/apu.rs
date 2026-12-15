@@ -1,5 +1,6 @@
-//! NTSC four-channel APU. Frame sequencer and PCM share CPU time, including
-//! DMA stalls. The mixer is linear and deterministic. DMC is not implemented.
+//! NTSC five-channel APU. Frame sequencer and PCM share CPU time, including
+//! DMA stalls. The mixer is linear and deterministic.
+mod dmc;
 pub const RATE: u32 = 48000;
 const CPU: u32 = 1789773;
 const LENGTH: [u8; 32] = [
@@ -40,6 +41,7 @@ impl Envelope {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Apu {
+    dmc: dmc::Dmc,
     regs: [u8; 16],
     enable: u8,
     lengths: [u8; 4],
@@ -61,6 +63,7 @@ pub(crate) struct Apu {
 impl Apu {
     pub fn new() -> Self {
         Self {
+            dmc: dmc::Dmc::new(),
             regs: [0; 16],
             enable: 0,
             lengths: [0; 4],
@@ -86,11 +89,16 @@ impl Apu {
                 status |= 1 << i;
             }
         }
-        status
+        status | self.dmc.status()
+    }
+    pub fn irq_pending(&self) -> bool {
+        self.irq || self.dmc.irq
     }
     pub fn write(&mut self, addr: u16, v: u8) {
         match addr {
+            0x4010..=0x4013 => self.dmc.write(addr, v),
             0x4015 => {
+                self.dmc.write(addr, v);
                 self.enable = v & 15;
                 for i in 0..4 {
                     if v & (1 << i) == 0 {
@@ -234,10 +242,15 @@ impl Apu {
             let sign = if self.noise & 1 == 0 { 1 } else { -1 };
             mix += sign * self.env[3].volume(self.regs[12]) * 240;
         }
-        mix as i16
+        (mix + i32::from(self.dmc.level) * 72) as i16
     }
-    pub fn tick(&mut self, cycles: u16) {
-        let mut left = u32::from(cycles);
+    #[cfg(test)]
+    fn tick(&mut self, cycles: u16) {
+        assert_eq!(self.advance(cycles, |_| panic!()), 0);
+    }
+    pub fn advance(&mut self, cycles: u16, mut read: impl FnMut(u16) -> u8) -> u16 {
+        let mut stall = self.dmc.fetch(&mut read);
+        let mut left = u32::from(cycles) + u32::from(stall);
         while left != 0 {
             let five = self.mode & 128 != 0;
             let event = match self.sequence {
@@ -249,16 +262,24 @@ impl Apu {
             };
             let n = left
                 .min(event - self.sequence)
+                .min(u32::from(self.dmc.timer))
                 .min((CPU - self.sample_phase).div_ceil(RATE));
             if self.enable != 0 {
                 self.oscillators(n);
+            }
+            self.dmc.timer -= n as u16;
+            if self.dmc.timer == 0 {
+                self.dmc.clock();
+                let wait = self.dmc.fetch(&mut read);
+                left += u32::from(wait);
+                stall += wait;
             }
             self.sequence += n;
             left -= n;
             self.sample_phase += n * RATE;
             if self.sample_phase >= CPU {
                 self.sample_phase -= CPU;
-                let sample = if self.enable == 0 { 0 } else { self.sample() };
+                let sample = self.sample();
                 self.pcm.push(sample);
             }
             if self.sequence == event {
@@ -274,12 +295,35 @@ impl Apu {
                 }
             }
         }
+        stall
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sample_dma_advances_time_and_survives_forks() {
+        let mut a = Apu::new();
+        a.write(0x4010, 0x8f);
+        a.write(0x4013, 1);
+        a.write(0x4015, 16);
+        let first = a.advance(1045, |_| 0xff);
+        assert_eq!(first, 8);
+        let mut b = a.clone();
+        let rest = a.advance(11000, |addr| addr as u8);
+        let small: u16 = (0..1100).map(|_| b.advance(10, |addr| addr as u8)).sum();
+        assert_eq!(a, b);
+        assert_eq!(rest, small);
+        assert_eq!(first + rest, 17 * 4);
+        assert_eq!(a.pcm.len(), (12045 + 68) * 48000 / 1789773);
+        assert!(a.pcm.iter().any(|&x| x > 0));
+        assert_eq!(a.read_status(), 128);
+        assert_eq!(a.read_status(), 128);
+        assert!(a.irq_pending());
+        a.write(0x4015, 0);
+        assert!(!a.irq_pending());
+    }
     #[test]
     fn every_channel_oscillates_and_disable_silences() {
         for i in 0..4u16 {
