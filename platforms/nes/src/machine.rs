@@ -26,7 +26,7 @@ impl Nes {
         self.bus.ppu.render(&self.bus.cart)
     }
 
-    pub fn audio(&self)->&[i16] {
+    pub fn audio(&self) -> &[i16] {
         &self.bus.apu.pcm
     }
 

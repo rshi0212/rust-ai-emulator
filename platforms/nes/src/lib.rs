@@ -1,16 +1,16 @@
 //! Original instruction-level NTSC core. See docs/fourth-round.md for limits.
 
+pub mod apu;
 pub mod bus;
 pub mod controller;
 pub mod cpu;
 mod diagnostic;
 pub mod ines;
+mod lab;
 pub mod machine;
 pub mod mapper;
 pub mod nrom;
 pub mod ppu;
-pub mod apu;
-mod lab;
 pub use lab::lab_image;
 
 pub use ines::load;

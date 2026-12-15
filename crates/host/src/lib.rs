@@ -65,16 +65,22 @@ pub fn serve_mode(
         let words: Vec<_> = line.split_ascii_whitespace().collect();
         match words.as_slice() {
             ["AUDIO"] => {
-                if session.boundary()==0{
-                    writeln!(output,"ERR NoFrame")?;
+                if session.boundary() == 0 {
+                    writeln!(output, "ERR NoFrame")?;
                     continue;
                 }
-                let pcm=session.current().0.audio();
-                let mut hex=String::with_capacity(pcm.len()*4);
+                let pcm = session.current().0.audio();
+                let mut hex = String::with_capacity(pcm.len() * 4);
                 for sample in pcm {
-                    write!(&mut hex,"{:04x}",*sample as u16).unwrap();
+                    write!(&mut hex, "{:04x}", *sample as u16).unwrap();
                 }
-                writeln!(output,"AUDIO {} {} {} {hex}",session.boundary(),rae_nes::apu::RATE,pcm.len())?;
+                writeln!(
+                    output,
+                    "AUDIO {} {} {} {hex}",
+                    session.boundary(),
+                    rae_nes::apu::RATE,
+                    pcm.len()
+                )?;
             }
             ["VIDEO"] => {
                 if session.boundary() == 0 {
@@ -157,4 +163,25 @@ fn respond(
         },
         None => writeln!(output, "ERR Syntax"),
     }
+}
+
+#[test]
+fn audio_is_observational_and_replays_in_a_fork() {
+    let cart = rae_nes::load(&rae_nes::lab_image(37)).unwrap();
+    let script = b"AUDIO\nSAVE\nRSTEP 0 0 0 16 1 1\nAUDIO\nAUDIO\nFORK 0\nRSTEP 1 0 0 16 1 1\nAUDIO\nSEAL\n";
+    let mut out = Vec::new();
+    serve_mode(
+        Console(rae_nes::Nes::cold(cart)),
+        script.as_slice(),
+        &mut out,
+        true,
+    )
+    .unwrap();
+    let output = String::from_utf8(out).unwrap();
+    let rows: Vec<_> = output.lines().collect();
+    assert_eq!(rows[1], "ERR NoFrame");
+    assert!(rows[4].starts_with("AUDIO 1 48000 "));
+    assert_eq!(rows[4], rows[5]);
+    assert_eq!(rows[4], rows[8]);
+    assert_eq!(rows[9], "RESEARCH 1 1");
 }

@@ -6,33 +6,37 @@ fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let research = args.first().is_some_and(|arg| arg == "--research");
     let mut challenge = None;
-    let image = match &args[usize::from(research)..] {
-        [mode] if mode == "--demo" => diagnostic_image(),
-        [mode, value] if mode == "--challenge" || mode=="--lab" => {
-            let id = value
-                .to_str()
-                .and_then(|s| s.parse::<u8>().ok())
-                .ok_or("challenge id must be 0..255")?;
-            let lab=mode=="--lab";
-            challenge = Some((id,lab));
-            if lab {rae_nes::lab_image(id)}else{challenge_image(id)}
-        }
-        [mode, path] if mode == "--rom" => {
-            let mut bytes = Vec::new();
-            std::fs::File::open(path)
-                .and_then(|f| f.take(ines::MAX_BYTES as u64 + 1).read_to_end(&mut bytes))
-                .map_err(|e| e.to_string())?;
-            bytes
-        }
-        _ => {
-            return Err(
-                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --rom <path>)".into(),
-            )
-        }
-    };
+    let image =
+        match &args[usize::from(research)..] {
+            [mode] if mode == "--demo" => diagnostic_image(),
+            [mode, value] if mode == "--challenge" || mode == "--lab" => {
+                let id = value
+                    .to_str()
+                    .and_then(|s| s.parse::<u8>().ok())
+                    .ok_or("challenge id must be 0..255")?;
+                let lab = mode == "--lab";
+                challenge = Some((id, lab));
+                if lab {
+                    rae_nes::lab_image(id)
+                } else {
+                    challenge_image(id)
+                }
+            }
+            [mode, path] if mode == "--rom" => {
+                let mut bytes = Vec::new();
+                std::fs::File::open(path)
+                    .and_then(|f| f.take(ines::MAX_BYTES as u64 + 1).read_to_end(&mut bytes))
+                    .map_err(|e| e.to_string())?;
+                bytes
+            }
+            _ => return Err(
+                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --rom <path>)"
+                    .into(),
+            ),
+        };
     let cart = load(&image).map_err(|e| format!("iNES: {e:?}"))?;
-    if let Some((id,lab)) = challenge {
-        println!("{}/1 {id}",if lab{"LAB"}else{"CHALLENGE"});
+    if let Some((id, lab)) = challenge {
+        println!("{}/1 {id}", if lab { "LAB" } else { "CHALLENGE" });
     }
     serve_mode(
         Console(Nes::cold(cart)),
