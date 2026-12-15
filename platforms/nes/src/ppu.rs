@@ -411,9 +411,14 @@ mod tests {
     #[test]
     fn collision_respects_masks_transparency_and_last_column() {
         for (x, mask, expected) in [
-            (0, 0x1e, true), (0, 0x1a, false), (0, 0x1c, false),
-            (8, 0x18, true), (8, 8, false), (8, 16, false),
-            (254, 0x1e, true), (255, 0x1e, false),
+            (0, 0x1e, true),
+            (0, 0x1a, false),
+            (0, 0x1c, false),
+            (8, 0x18, true),
+            (8, 8, false),
+            (8, 16, false),
+            (254, 0x1e, true),
+            (255, 0x1e, false),
         ] {
             let (mut p, mut cart) = collision_fixture(x, 0);
             p.mask = mask;

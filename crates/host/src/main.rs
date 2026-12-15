@@ -4,6 +4,21 @@ use std::io::{self, Read};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [mode, game, id, output] = args.as_slice() {
+        if mode == "--make-rom" {
+            use rae_nes::field::Game;
+            use std::io::Write;
+            let game = match game.to_str() {
+                Some("dock") => Game::Dock,
+                Some("pulse") => Game::Pulse,
+                _ => return Err("expected dock or pulse".into()),
+            };
+            let id = id.to_str().and_then(|v| v.parse().ok()).ok_or("expected id 0..255")?;
+            return std::fs::File::create_new(output)
+                .and_then(|mut file| file.write_all(&game.image(id)))
+                .map_err(|e| e.to_string());
+        }
+    }
     let research = args.first().is_some_and(|arg| arg == "--research");
     let mut challenge = None;
     let image =

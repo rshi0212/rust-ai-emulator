@@ -1,4 +1,4 @@
-//! Original instruction-level NTSC core. See docs/fifth-round.md for limits.
+//! Original instruction-level NTSC core. See docs/seventh-round.md for limits.
 
 pub mod apu;
 pub mod bus;
@@ -6,6 +6,7 @@ pub mod controller;
 pub mod cpu;
 mod diagnostic;
 mod echo;
+pub mod field;
 pub mod ines;
 mod lab;
 pub mod machine;
