@@ -22,6 +22,17 @@ jobs:
       - run: cargo doc --workspace --no-deps --frozen
         env:
           RUSTDOCFLAGS: -D warnings
+      - name: Fetch independent controller and audio diagnostics
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: xram64/nes-tests
+          ref: c871f6fe06b5f00b305e977c50f0d16e1bd444dd
+          path: target/independent
+          persist-credentials: false
+      - name: Exercise interactive test ROMs and repeat all observations
+        run: |
+          cargo build --release --frozen -p rae-host
+          python3 tests/external_audio.py target/independent
       - name: Verify formatting
         if: always()
         run: |

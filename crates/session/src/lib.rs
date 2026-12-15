@@ -186,3 +186,29 @@ mod tests {
         assert_eq!(s.seal().unwrap().len(), 3600);
     }
 }
+
+/// Authorize the entire controller sequence before exposing any new frame.
+/// Each byte still creates an ordinary one-frame replay record and receipt.
+impl<M: Machine> Session<M> {
+    pub fn route(&mut self, id: u32, start: u32, keys: &[u8]) -> Result<u32, Error<M::Fault>> {
+        if keys.is_empty() || keys.len() > 48 {
+            return Err(Error::InvalidStep);
+        }
+        if id as usize != self.next_request() || start != self.boundary() {
+            return Err(Error::Stale);
+        }
+        let mut staged = self.clone();
+        for (n, &buttons) in keys.iter().enumerate() {
+            let index = n as u32;
+            staged.advance(Step {
+                id: id + index,
+                start: start + index,
+                buttons,
+                hold: 1,
+                span: 1,
+            })?;
+        }
+        *self = staged;
+        Ok(self.boundary())
+    }
+}

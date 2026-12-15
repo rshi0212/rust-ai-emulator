@@ -120,6 +120,10 @@ pub fn serve_mode(
                     writeln!(output, "ERR Slot")?;
                 }
             }
+            ["ROUTE", ..] if !research => match route(&mut session, &words) {
+                Some((id, end)) => writeln!(output, "ROUTED {id} {end}")?,
+                None => writeln!(output, "ERR Route")?,
+            },
             ["STEP", ..] if research => writeln!(output, "ERR BranchRequired")?,
             ["RSTEP", id, tail @ ..] if research => {
                 if id.parse::<u64>().ok() != Some(branch) {
@@ -185,4 +189,39 @@ fn audio_is_observational_and_replays_in_a_fork() {
     assert_eq!(rows[4], rows[5]);
     assert_eq!(rows[4], rows[8]);
     assert_eq!(rows[9], "RESEARCH 1 1");
+}
+
+fn route(session: &mut Session<Console>, words: &[&str]) -> Option<(u32, u32)> {
+    let ["ROUTE", id, start, raw] = words else {
+        return None;
+    };
+    if raw.is_empty() || raw.len() > 96 || raw.len() % 2 != 0 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let id = id.parse().ok()?;
+    let keys = (0..raw.len()).step_by(2)
+        .map(|i| u8::from_str_radix(&raw[i..i + 2], 16))
+        .collect::<Result<Vec<u8>, _>>().ok()?;
+    let end = session.route(id, start.parse().ok()?, &keys).ok()?;
+    Some((id, end))
+}
+
+#[test]
+fn a_route_is_atomic_and_matches_individual_steps() {
+    let cart = rae_nes::load(&rae_nes::field::Game::Dock.image(37)).unwrap();
+    let run = |script: &str| {
+        let mut output = Vec::new();
+        serve(Console(rae_nes::Nes::cold(cart.clone())), script.as_bytes(), &mut output).unwrap();
+        String::from_utf8(output).unwrap()
+    };
+    let batch = run("ROUTE 0 0 4030\nROUTE 0 0 +1\nROUTE 0 0 4040\nROUTE 0 0 4040\nROUTE 2 2 4080202040\nOBS\nVIDEO\nSEAL\n");
+    assert!(batch.contains("ERR Route\nERR Route\nROUTED 0 2\nERR Route\nROUTED 2 7\n"));
+    let mut single = String::new();
+    for (i, key) in [64, 64, 64, 128, 32, 32, 64].iter().enumerate() {
+        writeln!(single, "STEP {i} {i} {key} 1 1").unwrap();
+    }
+    single.push_str("OBS\nVIDEO\nSEAL\n");
+    let individual = run(&single);
+    assert_eq!(batch.split_once("RAM 7 ").unwrap().1, individual.split_once("RAM 7 ").unwrap().1);
+    assert!(batch.ends_with("VERIFIED 7\n"));
 }
