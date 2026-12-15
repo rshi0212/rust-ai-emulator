@@ -94,16 +94,25 @@ impl<M: Machine> Session<M> {
         Ok(req.start + req.span)
     }
 
-    /// Consumes the session. No further input is possible after sealing.
-    pub fn seal(self) -> Result<Vec<Frame>, u32> {
-        let mut replay = self.initial;
+    /// Observe cold state and every replayed boundary without changing the live session.
+    /// Discard observations on error. Only successful verification covers the whole trace.
+    pub fn inspect(&self, mut observe: impl FnMut(&M)) -> Result<(), u32> {
+        let mut replay = self.initial.clone();
+        observe(&replay);
         rae_replay::verify(&self.frames, |mask| {
             replay.frame(mask)?;
+            observe(&replay);
             Ok::<_, M::Fault>(replay.ram().into())
         })?;
         if replay != self.live {
             return Err(self.frames.len() as u32);
         }
+        Ok(())
+    }
+
+    /// Consumes the session. No further input is possible after sealing.
+    pub fn seal(self) -> Result<Vec<Frame>, u32> {
+        self.inspect(|_| {})?;
         Ok(self.frames)
     }
 }
@@ -154,6 +163,20 @@ mod tests {
         let log = s.seal().unwrap();
         let inputs: Vec<_> = log[120..].iter().map(|r| r.buttons).collect();
         assert_eq!(inputs, [128, 128, 128, 0, 0]);
+    }
+
+    #[test]
+    fn inspection_includes_origin_and_catches_corrupt_history() {
+        let mut s = Session::new(Counter([0]));
+        let cmd = step(0, 0, 1, 2, 3);
+        s.advance(cmd).unwrap();
+        let mut values = Vec::new();
+        s.inspect(|m| values.push(m.0[0])).unwrap();
+        assert_eq!(values, [0, 1, 2, 2]);
+        assert_eq!(s.advance(cmd), Ok(3));
+        s.frames[1].ram[0] = 9;
+        assert_eq!(s.inspect(|_| {}), Err(2));
+        assert_eq!(s.seal().unwrap_err(), 2);
     }
 
     #[test]

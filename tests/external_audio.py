@@ -14,7 +14,7 @@ def capture(rom, keys):
     scripts = ["ROUTE 0 0 " + "00"*40, "OBS", "VIDEO"]
     for i, mask in enumerate(keys, 40):
         scripts.extend([f"ROUTE {i} {i} {mask:02x}", "OBS", "VIDEO", "AUDIO"])
-    scripts.append("SEAL")
+    scripts.extend(["EVENTS", "EVENTS", "SEAL"])
     result = subprocess.run([HOST, "--rom", rom], input="\n".join(scripts)+"\n",
                             capture_output=True, text=True, timeout=20)
     lines = result.stdout.splitlines()
@@ -23,6 +23,13 @@ def capture(rom, keys):
     screen = [line.split()[-1] for line in lines if line.startswith("VIDEO ")]
     audio = [bytes.fromhex(line.split()[-1]) for line in lines if line.startswith("AUDIO ")]
     assert len(ram) == len(screen) == len(keys)+1 and len(audio) == len(keys)
+    assert lines[-3] == lines[-2]
+    tag, n, *rows = lines[-2].split()
+    assert tag == "EVENTS" and int(n) == len(rows) == 40 + len(keys)
+    for i, row in enumerate(rows[40:]):
+        changed = lambda v: sum(a != b for a, b in zip(v[i], v[i+1]))
+        active = sum(audio[i][j:j+2] != bytes(2) for j in range(0, len(audio[i]), 2))
+        assert row == f"{changed(ram)},{changed(screen)},{active}"
     return ram, screen, audio
 
 for name, sha in HASHES.items():

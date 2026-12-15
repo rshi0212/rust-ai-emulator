@@ -64,6 +64,7 @@ pub fn serve_mode(
         }
         let words: Vec<_> = line.split_ascii_whitespace().collect();
         match words.as_slice() {
+            ["EVENTS"] if !research => writeln!(output, "{}", events(&session))?,
             ["AUDIO"] => {
                 if session.boundary() == 0 {
                     writeln!(output, "ERR NoFrame")?;
@@ -238,4 +239,59 @@ fn a_route_is_atomic_and_matches_individual_steps() {
         individual.split_once("RAM 7 ").unwrap().1
     );
     assert!(batch.ends_with("VERIFIED 7\n"));
+}
+
+fn changes(before: &[u8], after: &[u8]) -> usize {
+    before.iter().zip(after).filter(|(a, b)| a != b).count()
+}
+
+fn events(session: &Session<Console>) -> String {
+    let n = session.boundary();
+    if n == 0 {
+        return "ERR NoFrame".into();
+    }
+    if n > 64 {
+        return "ERR Window".into();
+    }
+    let mut result = format!("EVENTS {n}");
+    let mut previous: Option<(Vec<u8>, Vec<u8>)> = None;
+    let checked = session.inspect(|machine| {
+        let now = (machine.ram().to_vec(), machine.0.video());
+        if let Some((ram, pixels)) = &previous {
+            let active = machine.0.audio().iter().filter(|&&s| s != 0).count();
+            let bytes = changes(ram, &now.0);
+            let dots = changes(pixels, &now.1);
+            write!(result, " {bytes},{dots},{active}").unwrap();
+        }
+        previous = Some(now);
+    });
+    match checked {
+        Ok(()) => result,
+        Err(i) => format!("DIVERGED {i}"),
+    }
+}
+
+#[test]
+fn events_are_bounded_read_only_and_exclude_research() {
+    let run = |script: &str, research| {
+        let cart = rae_nes::load(&rae_nes::field::Game::Dock.image(37)).unwrap();
+        let mut out = Vec::new();
+        serve_mode(
+            Console(rae_nes::Nes::cold(cart)),
+            script.as_bytes(),
+            &mut out,
+            research,
+        )
+        .unwrap();
+        String::from_utf8(out).unwrap()
+    };
+    let script = "EVENTS\nROUTE 0 0 4040\nEVENTS\nEVENTS\nSTEP 2 2 0 1 62\nEVENTS\nSTEP 3 64 0 1 1\nEVENTS\nSEAL\n";
+    let s = run(script, false);
+    let rows: Vec<_> = s.lines().collect();
+    assert_eq!(rows[1], "ERR NoFrame");
+    assert_eq!(rows[3], rows[4]);
+    assert!(rows[3].starts_with("EVENTS 2 "));
+    assert_eq!(rows[6].split_whitespace().count(), 66);
+    assert_eq!(&rows[8..], &["ERR Window", "VERIFIED 65"]);
+    assert!(run("EVENTS\nSEAL\n", true).contains("ERR Syntax"));
 }
