@@ -1,6 +1,6 @@
 //! One NTSC instance with all mutable state private to the instance.
 
-use crate::{bus::Bus, cpu::Cpu, Error, Cartridge};
+use crate::{bus::Bus, cpu::Cpu, Cartridge, Error};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nes {

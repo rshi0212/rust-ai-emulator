@@ -9,7 +9,10 @@ fn main() -> Result<(), String> {
     let image = match &args[usize::from(research)..] {
         [mode] if mode == "--demo" => diagnostic_image(),
         [mode, value] if mode == "--challenge" => {
-            let id = value.to_str().and_then(|s|s.parse::<u8>().ok()).ok_or("challenge id must be 0..255")?;
+            let id = value
+                .to_str()
+                .and_then(|s| s.parse::<u8>().ok())
+                .ok_or("challenge id must be 0..255")?;
             challenge = Some(id);
             challenge_image(id)
         }
@@ -20,7 +23,11 @@ fn main() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             bytes
         }
-        _ => return Err("usage: rae-host [--research] (--demo | --challenge ID | --rom <path>)".into()),
+        _ => {
+            return Err(
+                "usage: rae-host [--research] (--demo | --challenge ID | --rom <path>)".into(),
+            )
+        }
     };
     let cart = load(&image).map_err(|e| format!("iNES: {e:?}"))?;
     if let Some(id) = challenge {

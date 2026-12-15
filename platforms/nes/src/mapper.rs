@@ -27,7 +27,11 @@ impl Cartridge {
     pub(crate) fn new(board: Mapper, prg: &[u8], chr: &[u8], vertical: bool) -> Self {
         Self {
             prg: Arc::from(prg),
-            chr: if chr.is_empty() { vec![0; CHR].into() } else { Arc::from(chr) },
+            chr: if chr.is_empty() {
+                vec![0; CHR].into()
+            } else {
+                Arc::from(chr)
+            },
             writable: chr.is_empty(),
             vertical,
             board,
@@ -49,7 +53,11 @@ impl Cartridge {
 
     /// The current 8 KiB PPU window, including any CHR RAM writes.
     pub fn chr(&self) -> &[u8] {
-        let start = if self.board == Mapper::Cnrom { self.bank * CHR } else { 0 };
+        let start = if self.board == Mapper::Cnrom {
+            self.bank * CHR
+        } else {
+            0
+        };
         &self.chr[start..start + CHR]
     }
 

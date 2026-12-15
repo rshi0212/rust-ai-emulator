@@ -1,6 +1,6 @@
 # 模拟器工作区
 
-[项目首页](../README.md) · [第二轮能力与限制](second-round.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [协议](protocol.md)
+[项目首页](../README.md) · [卡带和挑战](third-round.md) · [第二轮能力与限制](second-round.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [协议](protocol.md)
 
 工作区包含 10 个 Rust 库包。每个包在 `src/lib.rs` 中标出子模块及其职责，便于后续逐个实现。首次阅读可从 [宿主](../crates/host/src/lib.rs) 进入，再看 [会话](../crates/session/src/lib.rs) 和 [NES 平台](../platforms/nes/src/lib.rs)。
 
@@ -36,7 +36,7 @@ flowchart TD
 | [`rae-observation`](../crates/observation/src/lib.rs) | 对已冻结的原始 RAM 和画面提供只读视图 | `rae-protocol` |
 | [`rae-replay`](../crates/replay/src/lib.rs) | 定义回放清单、实际输入记录与分歧报告 | `rae-protocol`、`rae-state` |
 | [`rae-diagnostics`](../crates/diagnostics/src/lib.rs) | 为开发者预留芯片诊断入口，与比赛宿主分开 | `rae-hardware` |
-| [`rae-nes`](../platforms/nes/src/lib.rs) | 装配 NTSC NES 硬件，首期限定标准 NROM 子集 | `rae-hardware`、`rae-media`、`rae-state` |
+| [`rae-nes`](../platforms/nes/src/lib.rs) | 装配 NTSC NES 硬件，支持 Mapper 0、2、3 的受限配置 | `rae-hardware`、`rae-media`、`rae-state` |
 | [`rae-session`](../crates/session/src/lib.rs) | 组织平台无关的开局、步进、权限和封存流程 | `rae-hardware`、`rae-media`、`rae-observation`、`rae-protocol`、`rae-replay`、`rae-state` |
 | [`rae-host`](../crates/host/src/lib.rs) | 组合选定平台与会话，并隔离宿主传输 | `rae-nes`、`rae-protocol`、`rae-session` |
 
@@ -50,7 +50,7 @@ flowchart TD
 
 | 工作 | 首先查看 | 必查边界 |
 | --- | --- | --- |
-| 加一个 NES 映射器 | [NES 平台](../platforms/nes/src/lib.rs) 的 cartridge 和 nrom | 板型识别、快照、重放 |
+| 加一个 NES 映射器 | [NES 平台](../platforms/nes/src/lib.rs) 中的 [mapper](../platforms/nes/src/mapper.rs) 与 [ines](../platforms/nes/src/ines.rs) | 板型识别、快照、重放 |
 | 调整同帧读取方式 | [观察](../crates/observation/src/lib.rs) 和 [会话](../crates/session/src/lib.rs) | 不触发 CPU 读事务，不混用两帧 |
 | 变更动作时间语义 | [协议](protocol.md) 和 [回放](../crates/replay/src/lib.rs) | 与竞技场适配器共同核对边界 120 的用例 |
 

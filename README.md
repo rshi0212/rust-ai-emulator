@@ -4,11 +4,11 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
-> **项目阶段 · 第二轮 · 可视化 NES 诊断核心**
+> **项目阶段 · 第三轮 · NES 卡带映射与控制实验**
 >
-> 现已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。当前验证范围为自制诊断程序，尚未验证通用商业游戏兼容性。
+> 新增 Mapper 2 和 3、可写 CHR-RAM 及 256 种按键与地址组合。已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。当前验证范围为自制诊断程序，尚未验证通用商业游戏兼容性。
 
-**[画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行第三轮挑战](docs/third-round.md) · [画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [宿主](crates/host/src/lib.rs)、[会话](crates/session/src/lib.rs) 或 [NES 平台](platforms/nes/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 
