@@ -1,4 +1,4 @@
-//! One NTSC instance, with all mutable state private to the instance.
+//! One NTSC instance with all mutable state private to the instance.
 
 use crate::{bus::Bus, cpu::Cpu, Error, Nrom};
 
@@ -6,23 +6,15 @@ use crate::{bus::Bus, cpu::Cpu, Error, Nrom};
 pub struct Nes {
     cpu: Cpu,
     bus: Bus,
+    odd_cycle: bool,
 }
 
 impl Nes {
     pub fn cold(cart: Nrom) -> Self {
         Self {
-            cpu: Cpu {
-                pc: cart.reset(),
-                a: 0,
-                x: 0,
-                nz: 0,
-            },
-            bus: Bus {
-                cart,
-                ram: [0; 2048],
-                pad: Default::default(),
-                clock: Default::default(),
-            },
+            cpu: Cpu::new(cart.reset()),
+            bus: Bus::new(cart),
+            odd_cycle: false,
         }
     }
 
@@ -30,13 +22,26 @@ impl Nes {
         &self.bus.ram
     }
 
+    pub fn video(&self) -> Vec<u8> {
+        self.bus.ppu.render(&self.bus.cart)
+    }
+
     pub fn frame(&mut self, buttons: u8) -> Result<(), Error> {
         self.bus.pad.buttons = buttons;
         loop {
-            let cycles = self.cpu.step(&mut self.bus)?;
-            if self.bus.clock.tick(cycles) {
-                return Ok(());
+            let mut cycles = if self.bus.ppu.take_nmi() {
+                self.cpu.interrupt(&mut self.bus,0xfffa,false)?;
+                7
+            } else {
+                u16::from(self.cpu.step(&mut self.bus)?)
+            };
+            self.odd_cycle ^= cycles & 1 != 0;
+            if std::mem::take(&mut self.bus.dma) {
+                let stall = 513 + u16::from(self.odd_cycle);
+                cycles += stall;
+                self.odd_cycle ^= stall & 1 != 0;
             }
+            if self.bus.ppu.tick(cycles) {return Ok(());}
         }
     }
 }

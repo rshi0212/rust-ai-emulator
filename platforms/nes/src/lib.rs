@@ -1,9 +1,9 @@
-//! Original, deliberately small NTSC NROM execution core.
-//! Only the instruction and I/O subset documented in docs/first-round.md is supported.
+//! Original instruction-level NTSC NROM core. See docs/second-round.md for limits.
 
 pub mod bus;
 pub mod controller;
 pub mod cpu;
+mod diagnostic;
 pub mod ines;
 pub mod machine;
 pub mod nrom;
@@ -44,6 +44,6 @@ pub fn diagnostic_image() -> Vec<u8> {
         0x4c, 0x00, 0x80, // JMP $8000
     ];
     image[16..16 + code.len()].copy_from_slice(&code);
-    image[16 + 0x3ffc..16 + 0x3ffe].copy_from_slice(&0x8000u16.to_le_bytes());
+    diagnostic::add_scene(&mut image);
     image
 }
