@@ -168,7 +168,8 @@ fn respond(
 #[test]
 fn audio_is_observational_and_replays_in_a_fork() {
     let cart = rae_nes::load(&rae_nes::lab_image(37)).unwrap();
-    let script = b"AUDIO\nSAVE\nRSTEP 0 0 0 16 1 1\nAUDIO\nAUDIO\nFORK 0\nRSTEP 1 0 0 16 1 1\nAUDIO\nSEAL\n";
+    let script =
+        b"AUDIO\nSAVE\nRSTEP 0 0 0 16 1 1\nAUDIO\nAUDIO\nFORK 0\nRSTEP 1 0 0 16 1 1\nAUDIO\nSEAL\n";
     let mut out = Vec::new();
     serve_mode(
         Console(rae_nes::Nes::cold(cart)),
