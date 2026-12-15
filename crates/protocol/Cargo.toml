@@ -1,0 +1,8 @@
+[package]
+name = "rae-protocol"
+description = "定义环境协议可见的标识、能力和消息边界"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true

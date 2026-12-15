@@ -1,0 +1,12 @@
+[package]
+name = "rae-replay"
+description = "定义回放清单、实际输入记录与分歧报告"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-protocol.workspace = true
+rae-state.workspace = true

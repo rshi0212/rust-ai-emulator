@@ -1,0 +1,8 @@
+[package]
+name = "rae-state"
+description = "管理完整机器状态、规范化摘要及快照分支的边界"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true

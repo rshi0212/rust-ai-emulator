@@ -4,8 +4,13 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
-> **项目阶段 · 设计提案 0.1**  
-> 当前仓库仅含设计文档与许可。尚无可运行程序、兼容性成绩或性能承诺。
+> **项目阶段 · Rust 工作区骨架 0.1**
+>
+> 已建立 10 个 Rust 库包，覆盖通用硬件、NES 平台、观察、回放和宿主等边界。尚未实现芯片模拟，不能运行游戏。
+
+**[工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+
+从 [宿主](crates/host/src/lib.rs)、[会话](crates/session/src/lib.rs) 或 [NES 平台](platforms/nes/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 
 设想一个实验。先让智能体在原地等待八帧，再从同一起点按住向右八帧。两次实验中，哪些字节都在变？哪些只在移动时变化？把结果与同一时刻的画面对照，智能体就有机会区分计时器和角色坐标。
 

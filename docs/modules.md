@@ -1,6 +1,6 @@
 # 模块边界与扩展方法
 
-[项目首页](../README.md) · [架构与时序](architecture.md) · [环境协议](protocol.md)
+[项目首页](../README.md) · [工作区与依赖图](workspace.md) · [架构与时序](architecture.md) · [环境协议](protocol.md)
 
 这里的模块代表可单独验证的职责。首期允许几个紧密相关的模块放在同一个 Rust 包中。芯片之间的高频调用留在同一进程，跨进程协议只处理会话级请求。
 

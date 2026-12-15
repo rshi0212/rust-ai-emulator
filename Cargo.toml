@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/diagnostics",
+    "crates/hardware",
+    "crates/host",
+    "crates/media",
+    "crates/observation",
+    "crates/protocol",
+    "crates/replay",
+    "crates/session",
+    "crates/state",
+    "platforms/nes",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/rshi0212/rust-ai-emulator"
+publish = false
+
+[workspace.dependencies]
+rae-hardware = { path = "crates/hardware" }
+rae-media = { path = "crates/media" }
+rae-nes = { path = "platforms/nes" }
+rae-observation = { path = "crates/observation" }
+rae-protocol = { path = "crates/protocol" }
+rae-replay = { path = "crates/replay" }
+rae-session = { path = "crates/session" }
+rae-state = { path = "crates/state" }

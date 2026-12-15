@@ -1,0 +1,11 @@
+[package]
+name = "rae-observation"
+description = "对已冻结的原始 RAM 和画面提供只读视图"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-protocol.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "rae-diagnostics"
+description = "为开发者预留芯片诊断入口，与比赛宿主分开"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-hardware.workspace = true

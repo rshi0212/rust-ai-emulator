@@ -1,0 +1,16 @@
+[package]
+name = "rae-session"
+description = "组织平台无关的开局、步进、权限和封存流程"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-hardware.workspace = true
+rae-media.workspace = true
+rae-observation.workspace = true
+rae-protocol.workspace = true
+rae-replay.workspace = true
+rae-state.workspace = true

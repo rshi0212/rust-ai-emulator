@@ -1,0 +1,13 @@
+[package]
+name = "rae-nes"
+description = "装配 NTSC NES 硬件，首期限定标准 NROM 子集"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-hardware.workspace = true
+rae-media.workspace = true
+rae-state.workspace = true

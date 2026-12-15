@@ -1,0 +1,13 @@
+[package]
+name = "rae-host"
+description = "组合选定平台与会话，并隔离宿主传输"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rae-nes.workspace = true
+rae-protocol.workspace = true
+rae-session.workspace = true
