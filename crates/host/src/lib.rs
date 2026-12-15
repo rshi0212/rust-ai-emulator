@@ -64,6 +64,18 @@ pub fn serve_mode(
         }
         let words: Vec<_> = line.split_ascii_whitespace().collect();
         match words.as_slice() {
+            ["AUDIO"] => {
+                if session.boundary()==0{
+                    writeln!(output,"ERR NoFrame")?;
+                    continue;
+                }
+                let pcm=session.current().0.audio();
+                let mut hex=String::with_capacity(pcm.len()*4);
+                for sample in pcm {
+                    write!(&mut hex,"{:04x}",*sample as u16).unwrap();
+                }
+                writeln!(output,"AUDIO {} {} {} {hex}",session.boundary(),rae_nes::apu::RATE,pcm.len())?;
+            }
             ["VIDEO"] => {
                 if session.boundary() == 0 {
                     writeln!(output, "ERR NoFrame")?;

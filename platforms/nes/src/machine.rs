@@ -26,14 +26,19 @@ impl Nes {
         self.bus.ppu.render(&self.bus.cart)
     }
 
+    pub fn audio(&self)->&[i16] {
+        &self.bus.apu.pcm
+    }
+
     pub fn frame(&mut self, buttons: u8) -> Result<(), Error> {
+        self.bus.apu.pcm.clear();
         self.bus.pad.buttons = buttons;
         loop {
             let mut cycles = if self.bus.ppu.take_nmi() {
                 self.cpu.interrupt(&mut self.bus, 0xfffa, false)?;
                 7
-            } else if self.bus.cart.irq() && self.cpu.accepts_irq() {
-                self.cpu.interrupt(&mut self.bus,0xfffe,false)?;
+            } else if (self.bus.cart.irq() || self.bus.apu.irq) && self.cpu.accepts_irq() {
+                self.cpu.interrupt(&mut self.bus, 0xfffe, false)?;
                 7
             } else {
                 u16::from(self.cpu.step(&mut self.bus)?)
@@ -44,7 +49,8 @@ impl Nes {
                 cycles += stall;
                 self.odd_cycle ^= stall & 1 != 0;
             }
-            if self.bus.ppu.advance(cycles,&mut self.bus.cart) {
+            self.bus.apu.tick(cycles);
+            if self.bus.ppu.advance(cycles, &mut self.bus.cart) {
                 return Ok(());
             }
         }

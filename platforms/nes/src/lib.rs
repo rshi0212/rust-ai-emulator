@@ -9,7 +9,9 @@ pub mod machine;
 pub mod mapper;
 pub mod nrom;
 pub mod ppu;
-pub mod apu {}
+pub mod apu;
+mod lab;
+pub use lab::lab_image;
 
 pub use ines::load;
 pub use machine::Nes;

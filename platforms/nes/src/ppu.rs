@@ -52,17 +52,19 @@ impl Ppu {
         std::mem::take(&mut self.nmi)
     }
 
-    pub fn advance(&mut self, cycles:u16, cart:&mut Cartridge)->bool {
-        if cart.mapper()==crate::Mapper::Mmc3 && self.mask&0x18!=0 {
-            let edge=match self.ctrl&0x38 {
-                8=>260,
-                16=>324,
-                _=>return self.tick(cycles),
+    pub fn advance(&mut self, cycles: u16, cart: &mut Cartridge) -> bool {
+        if cart.mapper() == crate::Mapper::Mmc3 && self.mask & 0x18 != 0 {
+            let edge = match self.ctrl & 0x38 {
+                8 => 260,
+                16 => 324,
+                _ => return self.tick(cycles),
             };
-            let end=self.dot+u32::from(cycles)*3;
-            for line in self.dot/341..=end/341 {
-                let at=line*341+edge;
-                if (line<240 || line==261) && self.dot<at && at<=end {cart.scanline();}
+            let end = self.dot + u32::from(cycles) * 3;
+            for line in self.dot / 341..=end / 341 {
+                let at = line * 341 + edge;
+                if (line < 240 || line == 261) && self.dot < at && at <= end {
+                    cart.scanline();
+                }
             }
         }
         self.tick(cycles)
@@ -90,10 +92,10 @@ impl Ppu {
     fn nt(cart: &Cartridge, addr: usize) -> usize {
         use crate::mapper::Mirror;
         let page = match cart.mirroring() {
-            Mirror::Lower=>0,
-            Mirror::Upper=>1,
-            Mirror::Vertical=>addr>>10,
-            Mirror::Horizontal=>addr>>11,
+            Mirror::Lower => 0,
+            Mirror::Upper => 1,
+            Mirror::Vertical => addr >> 10,
+            Mirror::Horizontal => addr >> 11,
         };
         ((page & 1) << 10) | (addr & 0x3ff)
     }

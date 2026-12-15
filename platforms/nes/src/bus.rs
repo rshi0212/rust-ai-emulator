@@ -7,6 +7,7 @@ pub(crate) struct Bus {
     pub ram: [u8; 2048],
     pub pad: Pad,
     pub ppu: Ppu,
+    pub apu:crate::apu::Apu,
     pub dma: bool,
 }
 
@@ -17,6 +18,7 @@ impl Bus {
             ram: [0; 2048],
             pad: Pad::default(),
             ppu: Ppu::new(),
+            apu:crate::apu::Apu::new(),
             dma: false,
         }
     }
@@ -26,7 +28,8 @@ impl Bus {
             0..=0x1fff => Ok(self.ram[usize::from(addr & 0x7ff)]),
             0x2000..=0x3fff => Ok(self.ppu.read(addr & 7, &self.cart)),
             0x4016 => Ok(self.pad.read()),
-            0x4015 | 0x4017 => Ok(0),
+            0x4015=>Ok(self.apu.read_status()),
+            0x4017=>Ok(0),
             0x6000..=0x7fff => self.cart.read_ram(addr),
             0x8000..=0xffff => Ok(self.cart.byte(addr)),
             _ => Err(Error::Read(addr)),
@@ -45,8 +48,8 @@ impl Bus {
                 self.dma = true;
             }
             0x4016 => self.pad.write(value),
-            0x4000..=0x4013 | 0x4015 | 0x4017 => {} // APU is not implemented.
-            0x6000..=0x7fff => self.cart.write_ram(addr,value)?,
+            0x4000..=0x4013 | 0x4015 | 0x4017 => self.apu.write(addr,value),
+            0x6000..=0x7fff => self.cart.write_ram(addr, value)?,
             0x8000..=0xffff => self.cart.select(addr, value)?,
             _ => return Err(Error::Write(addr)),
         }
