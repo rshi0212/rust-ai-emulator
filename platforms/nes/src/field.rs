@@ -244,7 +244,9 @@ mod tests {
             let echo = 0x20 + usize::from(id >> 3);
             let stored = 0x60 + usize::from(id & 31);
             for n in 0..6 {
-                let key = (0..8).find(|&k| Game::Relay.next(id, n, k) == n + 1).unwrap();
+                let key = (0..8)
+                    .find(|&k| Game::Relay.next(id, n, k) == n + 1)
+                    .unwrap();
                 let mut idle = game.clone();
                 idle.frame(0).unwrap();
                 game.frame(1 << key).unwrap();
