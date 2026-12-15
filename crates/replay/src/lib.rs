@@ -1,12 +1,32 @@
-//! 定义回放清单、实际输入记录与分歧报告。
-//!
-//! 当前仅声明模块边界。
+//! Trusted, in-memory evidence. A row contains the actual input and resulting RAM.
 
-/// 记录构建、制式、介质摘要和初始状态。
-pub mod manifest {}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub buttons: u8,
+    pub ram: Box<[u8]>,
+}
 
-/// 登记最终生效的逐帧输入和检查点，不用候选动作替代。
-pub mod timeline {}
+pub fn verify<E>(
+    frames: &[Frame],
+    mut execute: impl FnMut(u8) -> Result<Box<[u8]>, E>,
+) -> Result<(), u32> {
+    for (index, frame) in frames.iter().enumerate() {
+        match execute(frame.buttons) {
+            Ok(ram) if ram == frame.ram => {}
+            _ => return Err(index as u32 + 1),
+        }
+    }
+    Ok(())
+}
 
-/// 核对状态摘要，报告首个分歧区间或缺失证据。
-pub mod verification {}
+#[test]
+fn first_corrupt_row_is_reported() {
+    let row = |x| Frame {
+        buttons: 3,
+        ram: vec![x].into_boxed_slice(),
+    };
+    assert_eq!(
+        verify(&[row(3), row(2)], |mask| Ok::<_, ()>(vec![mask].into_boxed_slice())),
+        Err(2)
+    );
+}

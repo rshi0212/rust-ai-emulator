@@ -1,15 +1,23 @@
-//! 定义环境协议可见的标识、能力和消息边界。
-//!
-//! 当前仅声明模块边界。
+//! The RAE/1 diagnostic profile. One process owns one episode and one controller.
 
-/// 定义会话、局、分支、帧边界与动作序号的身份范围。
-pub mod identity {}
+pub const HELLO: &str = "RAE/1 STEP RAM 2048";
+pub const MAX_FRAMES: u32 = 3600;
+pub const MAX_SPAN: u32 = 240;
 
-/// 区分必需和可选能力，标明协议修订、区域布局与控制器能力。
-pub mod capabilities {}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub id: u32,
+    pub start: u32,
+    pub buttons: u8,
+    pub hold: u32,
+    pub span: u32,
+}
 
-/// 区分观察请求、按键提交、推进、封存与生效收据。
-pub mod messages {}
-
-/// 区分权限不足、边界过期、布局不匹配与重复请求冲突。
-pub mod errors {}
+impl Step {
+    pub fn valid(&self) -> bool {
+        (1..=self.span).contains(&self.hold)
+            && self.span <= MAX_SPAN
+            && self.buttons & 0x30 != 0x30
+            && self.buttons & 0xc0 != 0xc0
+    }
+}

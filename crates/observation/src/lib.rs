@@ -1,12 +1,38 @@
-//! 对已冻结的原始 RAM 和画面提供只读视图。
-//!
-//! 当前仅声明模块边界。
+//! A frozen read-only copy. A view cannot invoke CPU bus reads.
 
-/// 按区域和偏移暴露冻结字节，禁止用 CPU 读端口生成观察。
-pub mod ram {}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    boundary: u32,
+    bytes: Box<[u8]>,
+}
 
-/// 绑定画面格式、尺寸和边界，缺帧时不得拼接其他时刻的图像。
-pub mod frame {}
+impl Snapshot {
+    pub fn freeze(boundary: u32, data: &[u8]) -> Self {
+        Self {
+            boundary,
+            bytes: data.into(),
+        }
+    }
 
-/// 只比较同一局、同一分支和相同布局的观察。
-pub mod diff {}
+    pub fn boundary(&self) -> u32 {
+        self.boundary
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn region(&self, offset: usize, len: usize) -> Option<&[u8]> {
+        self.bytes.get(offset..offset.checked_add(len)?)
+    }
+}
+
+#[test]
+fn frozen_ranges_are_checked() {
+    let mut data = [2, 3, 5];
+    let copy = Snapshot::freeze(12, &data);
+    data.fill(0);
+    assert_eq!(copy.region(1, 2), Some(&[3, 5][..]));
+    assert_eq!(copy.region(1, usize::MAX), None);
+    assert_eq!(copy.region(3, 1), None);
+}
