@@ -72,7 +72,10 @@ pub fn serve_mode(
                 // One printable character per palette index, not a base64 byte stream.
                 let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
                 let pixels = session.current().0.video();
-                let encoded: String = pixels.iter().map(|&v| alphabet[v as usize] as char).collect();
+                let encoded: String = pixels
+                    .iter()
+                    .map(|&v| alphabet[v as usize] as char)
+                    .collect();
                 writeln!(output, "VIDEO {} 256 240 {encoded}", session.boundary())?;
             }
             ["SAVE"] if research => {
@@ -89,7 +92,12 @@ pub fn serve_mode(
                 if let Some(saved) = slot {
                     branch += 1;
                     session = saved.clone();
-                    writeln!(output, "BRANCH {branch} {} {}", session.boundary(), session.next_request())?;
+                    writeln!(
+                        output,
+                        "BRANCH {branch} {} {}",
+                        session.boundary(),
+                        session.next_request()
+                    )?;
                 } else {
                     writeln!(output, "ERR Slot")?;
                 }
