@@ -36,7 +36,7 @@ flowchart TD
 | [`rae-observation`](../crates/observation/src/lib.rs) | 对已冻结的原始 RAM 和画面提供只读视图 | `rae-protocol` |
 | [`rae-replay`](../crates/replay/src/lib.rs) | 定义回放清单、实际输入记录与分歧报告 | `rae-protocol`、`rae-state` |
 | [`rae-diagnostics`](../crates/diagnostics/src/lib.rs) | 为开发者预留芯片诊断入口，与比赛宿主分开 | `rae-hardware` |
-| [`rae-nes`](../platforms/nes/src/lib.rs) | 装配 NTSC NES 硬件，支持 Mapper 0 至 4 的受限配置 | `rae-hardware`、`rae-media`、`rae-state` |
+| [`rae-nes`](../platforms/nes/src/lib.rs) | 装配 NTSC NES 硬件，支持 Mapper 0 至 4 和 7 的受限配置 | `rae-hardware`、`rae-media`、`rae-state` |
 | [`rae-session`](../crates/session/src/lib.rs) | 组织平台无关的开局、步进、权限和封存流程 | `rae-hardware`、`rae-media`、`rae-observation`、`rae-protocol`、`rae-replay`、`rae-state` |
 | [`rae-host`](../crates/host/src/lib.rs) | 组合选定平台与会话，并隔离宿主传输 | `rae-nes`、`rae-protocol`、`rae-session` |
 
