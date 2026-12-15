@@ -30,7 +30,7 @@ impl Nes {
         self.bus.pad.buttons = buttons;
         loop {
             let mut cycles = if self.bus.ppu.take_nmi() {
-                self.cpu.interrupt(&mut self.bus,0xfffa,false)?;
+                self.cpu.interrupt(&mut self.bus, 0xfffa, false)?;
                 7
             } else {
                 u16::from(self.cpu.step(&mut self.bus)?)
@@ -41,7 +41,9 @@ impl Nes {
                 cycles += stall;
                 self.odd_cycle ^= stall & 1 != 0;
             }
-            if self.bus.ppu.tick(cycles) {return Ok(());}
+            if self.bus.ppu.tick(cycles) {
+                return Ok(());
+            }
         }
     }
 }

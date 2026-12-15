@@ -24,13 +24,41 @@ pub(crate) struct Cpu {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
-    Imm, Zp, Zpx, Zpy, Abs, Abx, Aby, Izx, Izy, Acc,
+    Imm,
+    Zp,
+    Zpx,
+    Zpy,
+    Abs,
+    Abx,
+    Aby,
+    Izx,
+    Izy,
+    Acc,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Op {
-    Ora, And, Eor, Adc, Sta, Lda, Cmp, Sbc, Ldx, Ldy, Stx, Sty, Cpx, Cpy, Bit,
-    Asl, Rol, Lsr, Ror, Dec, Inc,
+    Ora,
+    And,
+    Eor,
+    Adc,
+    Sta,
+    Lda,
+    Cmp,
+    Sbc,
+    Ldx,
+    Ldy,
+    Stx,
+    Sty,
+    Cpx,
+    Cpy,
+    Bit,
+    Asl,
+    Rol,
+    Lsr,
+    Ror,
+    Dec,
+    Inc,
 }
 
 use Mode::*;
@@ -82,7 +110,14 @@ fn decode(code: u8) -> Option<(Op, Mode, u8, bool)> {
 
 impl Cpu {
     pub fn new(pc: u16) -> Self {
-        Self { pc, a: 0, x: 0, y: 0, s: 0xfd, p: U | I }
+        Self {
+            pc,
+            a: 0,
+            x: 0,
+            y: 0,
+            s: 0xfd,
+            p: U | I,
+        }
     }
 
     fn flag(&mut self, flag: u8, value: bool) {
@@ -136,7 +171,11 @@ impl Cpu {
             Aby => (self.word(bus)?, self.y),
             Izx | Izy => {
                 let zp = self.fetch(bus)?;
-                let ptr = if mode == Izx { zp.wrapping_add(self.x) } else { zp };
+                let ptr = if mode == Izx {
+                    zp.wrapping_add(self.x)
+                } else {
+                    zp
+                };
                 let offset = if mode == Izy { self.y } else { 0 };
                 (Self::indirect(bus, u16::from(ptr))?, offset)
             }
@@ -218,7 +257,11 @@ impl Cpu {
             Ldx => self.x = self.nz(v),
             Ldy => self.y = self.nz(v),
             Cmp | Cpx | Cpy => {
-                let reg = match op { Cpx => self.x, Cpy => self.y, _ => self.a };
+                let reg = match op {
+                    Cpx => self.x,
+                    Cpy => self.y,
+                    _ => self.a,
+                };
                 self.flag(C, reg >= v);
                 self.nz(reg.wrapping_sub(v));
             }
@@ -228,7 +271,11 @@ impl Cpu {
             }
             Asl | Lsr | Rol | Ror | Dec | Inc => {
                 let out = self.modify(op, v);
-                if mode == Acc { self.a = out; } else { bus.write(addr, out)?; }
+                if mode == Acc {
+                    self.a = out;
+                } else {
+                    bus.write(addr, out)?;
+                }
             }
             _ => unreachable!(),
         }

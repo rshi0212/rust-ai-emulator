@@ -33,9 +33,26 @@ fn parse_step(words: &[&str]) -> Option<Step> {
     })
 }
 
-pub fn serve(console: Console, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+pub fn serve(console: Console, input: impl BufRead, output: impl Write) -> io::Result<()> {
+    serve_mode(console, input, output, false)
+}
+
+/// Research snapshots live only in this process. A fork restores the machine,
+/// input log and retry receipts together. The original slot stays immutable.
+pub fn serve_mode(
+    console: Console,
+    mut input: impl BufRead,
+    mut output: impl Write,
+    research: bool,
+) -> io::Result<()> {
     let mut session = Session::new(console);
-    writeln!(output, "{HELLO}")?;
+    let mut slots: Vec<Session<Console>> = Vec::new();
+    let mut branch = 0u64;
+    if research {
+        writeln!(output, "RAE/1 RESEARCH RAM 2048")?;
+    } else {
+        writeln!(output, "{HELLO}")?;
+    }
     loop {
         output.flush()?;
         let mut line = String::new();
@@ -47,6 +64,46 @@ pub fn serve(console: Console, mut input: impl BufRead, mut output: impl Write) 
         }
         let words: Vec<_> = line.split_ascii_whitespace().collect();
         match words.as_slice() {
+            ["VIDEO"] => {
+                if session.boundary() == 0 {
+                    writeln!(output, "ERR NoFrame")?;
+                    continue;
+                }
+                // One printable character per palette index, not a base64 byte stream.
+                let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+                let pixels = session.current().0.video();
+                let encoded: String = pixels.iter().map(|&v| alphabet[v as usize] as char).collect();
+                writeln!(output, "VIDEO {} 256 240 {encoded}", session.boundary())?;
+            }
+            ["SAVE"] if research => {
+                if slots.len() == 4 {
+                    writeln!(output, "ERR Slots")?;
+                } else {
+                    let slot = slots.len();
+                    slots.push(session.clone());
+                    writeln!(output, "SAVED {slot} {}", session.boundary())?;
+                }
+            }
+            ["FORK", id] if research => {
+                let slot = id.parse::<usize>().ok().and_then(|i| slots.get(i));
+                if let Some(saved) = slot {
+                    branch += 1;
+                    session = saved.clone();
+                    writeln!(output, "BRANCH {branch} {} {}", session.boundary(), session.next_request())?;
+                } else {
+                    writeln!(output, "ERR Slot")?;
+                }
+            }
+            ["STEP", ..] if research => writeln!(output, "ERR BranchRequired")?,
+            ["RSTEP", id, tail @ ..] if research => {
+                if id.parse::<u64>().ok() != Some(branch) {
+                    writeln!(output, "ERR StaleBranch")?;
+                } else {
+                    let mut request = vec!["STEP"];
+                    request.extend_from_slice(tail);
+                    respond(&mut session, &request, &mut output)?;
+                }
+            }
             ["OBS"] => {
                 let view = session.observe();
                 let mut hex = String::with_capacity(view.bytes().len() * 2);
@@ -57,18 +114,27 @@ pub fn serve(console: Console, mut input: impl BufRead, mut output: impl Write) 
             }
             ["SEAL"] => {
                 match session.seal() {
+                    Ok(log) if research => writeln!(output, "RESEARCH {branch} {}", log.len())?,
                     Ok(log) => writeln!(output, "VERIFIED {}", log.len())?,
                     Err(boundary) => writeln!(output, "DIVERGED {boundary}")?,
                 }
                 return output.flush();
             }
-            _ => match parse_step(&words) {
-                Some(step) => match session.advance(step) {
-                    Ok(end) => writeln!(output, "OK {} {end}", step.id)?,
-                    Err(e) => writeln!(output, "ERR {e:?}")?,
-                },
-                None => writeln!(output, "ERR Syntax")?,
-            },
+            _ => respond(&mut session, &words, &mut output)?,
         }
+    }
+}
+
+fn respond(
+    session: &mut Session<Console>,
+    words: &[&str],
+    output: &mut impl Write,
+) -> io::Result<()> {
+    match parse_step(words) {
+        Some(step) => match session.advance(step) {
+            Ok(end) => writeln!(output, "OK {} {end}", step.id),
+            Err(e) => writeln!(output, "ERR {e:?}"),
+        },
+        None => writeln!(output, "ERR Syntax"),
     }
 }

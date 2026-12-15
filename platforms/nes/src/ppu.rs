@@ -40,11 +40,11 @@ impl Ppu {
             high: 0,
             second: false,
             buffer: 0,
-            scroll: [0;2],
-            nametable: [0;2048],
-            palette: [0;32],
+            scroll: [0; 2],
+            nametable: [0; 2048],
+            palette: [0; 32],
             oam_addr: 0,
-            oam: [255;256],
+            oam: [255; 256],
         }
     }
 
@@ -72,25 +72,33 @@ impl Ppu {
     }
 
     fn nt(cart: &Nrom, addr: usize) -> usize {
-        let page = if cart.vertical_mirroring() { addr >> 10 } else { addr >> 11 };
+        let page = if cart.vertical_mirroring() {
+            addr >> 10
+        } else {
+            addr >> 11
+        };
         ((page & 1) << 10) | (addr & 0x3ff)
     }
 
     fn pal(addr: usize) -> usize {
-        if addr & 3 == 0 { addr & 0x0f } else { addr & 0x1f }
+        if addr & 3 == 0 {
+            addr & 0x0f
+        } else {
+            addr & 0x1f
+        }
     }
 
     fn at(&self, cart: &Nrom, addr: usize) -> u8 {
         match addr {
             0..=0x1fff => cart.chr()[addr],
-            0x2000..=0x3eff => self.nametable[Self::nt(cart,addr)],
+            0x2000..=0x3eff => self.nametable[Self::nt(cart, addr)],
             _ => self.palette[Self::pal(addr)],
         }
     }
 
     fn increment(&mut self) -> usize {
         let old = self.address;
-        self.address = (old + if self.ctrl & 4 != 0 {32} else {1}) & 0x3fff;
+        self.address = (old + if self.ctrl & 4 != 0 { 32 } else { 1 }) & 0x3fff;
         old as usize
     }
 
@@ -104,10 +112,10 @@ impl Ppu {
             7 => {
                 let addr = self.increment();
                 if addr >= 0x3f00 {
-                    self.buffer = self.at(cart,addr - 0x1000);
-                    self.at(cart,addr)
+                    self.buffer = self.at(cart, addr - 0x1000);
+                    self.at(cart, addr)
                 } else {
-                    let value = self.at(cart,addr);
+                    let value = self.at(cart, addr);
                     std::mem::replace(&mut self.buffer, value)
                 }
             }
@@ -143,7 +151,7 @@ impl Ppu {
                 let addr = self.increment();
                 match addr {
                     0..=0x1fff => {} // CHR-ROM
-                    0x2000..=0x3eff => self.nametable[Self::nt(cart,addr)] = value,
+                    0x2000..=0x3eff => self.nametable[Self::nt(cart, addr)] = value,
                     _ => self.palette[Self::pal(addr)] = value & 63,
                 }
             }
@@ -169,46 +177,59 @@ impl Ppu {
         let base = Self::nt(cart, 0x2000 + page * 1024);
         let col = (sx % WIDTH) / 8;
         let row = (sy % HEIGHT) / 8;
-        let tile = self.nametable[base + row*32 + col] as usize + ((self.ctrl as usize & 16) << 4);
+        let tile =
+            self.nametable[base + row * 32 + col] as usize + ((self.ctrl as usize & 16) << 4);
         let dot = Self::pattern(cart, tile, sx, sy);
-        if dot == 0 { return 0; }
-        let attr = self.nametable[base + 960 + (row/4)*8 + col/4] as usize;
-        let shift = (row & 2)*2 + (col & 2);
-        ((attr >> shift) & 3)*4 + dot
+        if dot == 0 {
+            return 0;
+        }
+        let attr = self.nametable[base + 960 + (row / 4) * 8 + col / 4] as usize;
+        let shift = (row & 2) * 2 + (col & 2);
+        ((attr >> shift) & 3) * 4 + dot
     }
 
     /// A read-only snapshot, one six-bit palette index per pixel.
     pub fn render(&self, cart: &Nrom) -> Vec<u8> {
-        let mut pixels = vec![0;WIDTH*HEIGHT];
-        let height = if self.ctrl & 32 != 0 {16} else {8};
-        let filter = if self.mask & 1 != 0 {0x30} else {0x3f};
-        for (y,line) in pixels.chunks_exact_mut(WIDTH).enumerate() {
-            let mut occupied = [false;WIDTH];
-            for (x,slot) in line.iter_mut().enumerate() {
-                *slot = self.background(cart,x,y) as u8;
+        let mut pixels = vec![0; WIDTH * HEIGHT];
+        let height = if self.ctrl & 32 != 0 { 16 } else { 8 };
+        let filter = if self.mask & 1 != 0 { 0x30 } else { 0x3f };
+        for (y, line) in pixels.chunks_exact_mut(WIDTH).enumerate() {
+            let mut occupied = [false; WIDTH];
+            for (x, slot) in line.iter_mut().enumerate() {
+                *slot = self.background(cart, x, y) as u8;
             }
             if self.mask & 16 != 0 {
                 let mut count = 0;
                 for obj in self.oam.chunks_exact(4) {
                     let top = obj[0] as usize + 1;
-                    if y < top || y >= top + height {continue;}
+                    if y < top || y >= top + height {
+                        continue;
+                    }
                     count += 1;
-                    if count > 8 {break;}
+                    if count > 8 {
+                        break;
+                    }
                     let attr = obj[2];
                     let mut row = y - top;
-                    if attr & 128 != 0 { row = height - 1 - row; }
+                    if attr & 128 != 0 {
+                        row = height - 1 - row;
+                    }
                     let tile = obj[1] as usize;
                     let tile = if height == 16 {
-                        (tile & 1)*256 + (tile & 254) + row/8
+                        (tile & 1) * 256 + (tile & 254) + row / 8
                     } else {
                         tile + ((self.ctrl as usize & 8) << 5)
                     };
                     for offset in 0..8 {
                         let x = obj[3] as usize + offset;
-                        if x >= WIDTH || occupied[x] || (x<8 && self.mask & 4 == 0) {continue;}
-                        let col = if attr & 64 == 0 {offset} else {7-offset};
-                        let dot = Self::pattern(cart,tile,col,row);
-                        if dot == 0 {continue;}
+                        if x >= WIDTH || occupied[x] || (x < 8 && self.mask & 4 == 0) {
+                            continue;
+                        }
+                        let col = if attr & 64 == 0 { offset } else { 7 - offset };
+                        let dot = Self::pattern(cart, tile, col, row);
+                        if dot == 0 {
+                            continue;
+                        }
                         occupied[x] = true;
                         if attr & 32 == 0 || line[x] == 0 {
                             line[x] = 16 + (attr & 3) * 4 + dot as u8;
@@ -216,7 +237,9 @@ impl Ppu {
                     }
                 }
             }
-            for pixel in line { *pixel = self.palette[*pixel as usize] & filter; }
+            for pixel in line {
+                *pixel = self.palette[*pixel as usize] & filter;
+            }
         }
         pixels
     }
@@ -225,70 +248,70 @@ impl Ppu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{diagnostic_image,load};
+    use crate::{diagnostic_image, load};
 
     #[test]
     fn status_and_nmi_have_distinct_lifetimes() {
         let cart = load(&diagnostic_image()).unwrap();
-        let mut p=Ppu::new();
-        p.dot=START-1;
-        p.write(0,128,&cart);
+        let mut p = Ppu::new();
+        p.dot = START - 1;
+        p.write(0, 128, &cart);
         assert!(!p.tick(2));
         assert!(p.take_nmi());
         assert!(!p.take_nmi());
-        assert_eq!(p.read(2,&cart),128);
-        assert_eq!(p.read(2,&cart),0);
-        p.dot=FRAME-2;
+        assert_eq!(p.read(2, &cart), 128);
+        assert_eq!(p.read(2, &cart), 0);
+        p.dot = FRAME - 2;
         assert!(p.tick(2));
-        assert_eq!(p.dot,4);
+        assert_eq!(p.dot, 4);
     }
 
     #[test]
     fn addressing_palette_alias_and_buffered_reads() {
-        let mut rom=diagnostic_image();
-        for vertical in [false,true] {
-            rom[6]=u8::from(vertical);
-            let cart=load(&rom).unwrap();
-            let mut p=Ppu::new();
-            let address=|p:&mut Ppu,a:u16| {
-                p.write(6,(a>>8) as u8,&cart);
-                p.write(6,a as u8,&cart);
+        let mut rom = diagnostic_image();
+        for vertical in [false, true] {
+            rom[6] = u8::from(vertical);
+            let cart = load(&rom).unwrap();
+            let mut p = Ppu::new();
+            let address = |p: &mut Ppu, a: u16| {
+                p.write(6, (a >> 8) as u8, &cart);
+                p.write(6, a as u8, &cart);
             };
-            address(&mut p,0x2000);
-            p.write(7,99,&cart);
-            address(&mut p,if vertical {0x2800} else {0x2400});
-            assert_eq!(p.read(7,&cart),0);
-            assert_eq!(p.read(7,&cart),99);
-            address(&mut p,0x3f10);
-            p.write(7,0xff,&cart);
-            address(&mut p,0x3f00);
-            assert_eq!(p.read(7,&cart),63);
-            p.write(0,4,&cart);
-            address(&mut p,0x2400);
-            p.write(7,5,&cart);
-            assert_eq!(p.address,0x2420);
+            address(&mut p, 0x2000);
+            p.write(7, 99, &cart);
+            address(&mut p, if vertical { 0x2800 } else { 0x2400 });
+            assert_eq!(p.read(7, &cart), 0);
+            assert_eq!(p.read(7, &cart), 99);
+            address(&mut p, 0x3f10);
+            p.write(7, 0xff, &cart);
+            address(&mut p, 0x3f00);
+            assert_eq!(p.read(7, &cart), 63);
+            p.write(0, 4, &cart);
+            address(&mut p, 0x2400);
+            p.write(7, 5, &cart);
+            assert_eq!(p.address, 0x2420);
         }
     }
 
     #[test]
     fn transparent_flipped_and_behind_background_sprites() {
-        let mut rom=diagnostic_image();
-        let chr=16+16384;
-        rom[chr..chr+48].fill(0);
-        rom[chr+16..chr+24].fill(255);
-        rom[chr+32]=0x80;
-        let cart=load(&rom).unwrap();
-        let mut p=Ppu::new();
-        p.mask=0x1e;
-        p.palette[1]=4;
-        p.palette[17]=33;
-        p.nametable[1]=1;
-        p.oam[..4].copy_from_slice(&[0,2,0,8]);
-        let frame=p.render(&cart);
-        assert_eq!(&frame[WIDTH+8..WIDTH+10],&[33,4]);
-        p.oam[2]=64;
-        assert_eq!(p.render(&cart)[WIDTH+15],33);
-        p.oam[2]=32;
-        assert_eq!(p.render(&cart)[WIDTH+8],4);
+        let mut rom = diagnostic_image();
+        let chr = 16 + 16384;
+        rom[chr..chr + 48].fill(0);
+        rom[chr + 16..chr + 24].fill(255);
+        rom[chr + 32] = 0x80;
+        let cart = load(&rom).unwrap();
+        let mut p = Ppu::new();
+        p.mask = 0x1e;
+        p.palette[1] = 4;
+        p.palette[17] = 33;
+        p.nametable[1] = 1;
+        p.oam[..4].copy_from_slice(&[0, 2, 0, 8]);
+        let frame = p.render(&cart);
+        assert_eq!(&frame[WIDTH + 8..WIDTH + 10], &[33, 4]);
+        p.oam[2] = 64;
+        assert_eq!(p.render(&cart)[WIDTH + 15], 33);
+        p.oam[2] = 32;
+        assert_eq!(p.render(&cart)[WIDTH + 8], 4);
     }
 }

@@ -91,17 +91,17 @@ fn cold_starts_and_observation_are_deterministic() {
 
 #[test]
 fn video_is_read_only_and_moves_with_the_program() {
-    let mut machine=Nes::cold(load(&diagnostic_image()).unwrap());
+    let mut machine = Nes::cold(load(&diagnostic_image()).unwrap());
     machine.frame(0).unwrap();
-    let frozen=machine.clone();
-    let first=machine.video();
-    assert!(machine==frozen);
-    assert_eq!(first.len(),256*240);
-    assert_eq!(first[128*256+24],0x30);
+    let frozen = machine.clone();
+    let first = machine.video();
+    assert!(machine == frozen);
+    assert_eq!(first.len(), 256 * 240);
+    assert_eq!(first[128 * 256 + 24], 0x30);
     machine.frame(128).unwrap();
-    let second=machine.video();
-    assert_eq!(second[128*256+56],0x30);
-    assert_ne!(second[128*256+24],0x30);
-    assert_eq!(machine.ram()[0x42],1);
-    assert_ne!(first,second);
+    let second = machine.video();
+    assert_eq!(second[128 * 256 + 56], 0x30);
+    assert_ne!(second[128 * 256 + 24], 0x30);
+    assert_eq!(machine.ram()[0x42], 1);
+    assert_ne!(first, second);
 }

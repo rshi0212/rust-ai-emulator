@@ -20,6 +20,7 @@ pub enum Error<E> {
     Fault(E),
 }
 
+#[derive(Clone)]
 pub struct Session<M> {
     initial: M,
     live: M,
@@ -35,6 +36,19 @@ impl<M: Machine> Session<M> {
             requests: Vec::new(),
             frames: Vec::new(),
         }
+    }
+
+    /// Trusted host view. Only immutable observation data may cross the wire.
+    pub fn current(&self) -> &M {
+        &self.live
+    }
+
+    pub fn boundary(&self) -> u32 {
+        self.frames.len() as u32
+    }
+
+    pub fn next_request(&self) -> usize {
+        self.requests.len()
     }
 
     pub fn observe(&self) -> Snapshot {

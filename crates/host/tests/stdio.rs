@@ -36,3 +36,38 @@ fn oversized_requests_stop_before_execution() {
     assert!(serve(console(), &bytes[..], &mut reply).is_err());
     assert_eq!(reply, b"RAE/1 STEP RAM 2048\n");
 }
+
+#[test]
+fn read_only_video_and_no_forks_in_formal_mode() {
+    let input = b"VIDEO\nSAVE\nFORK 0\nSTEP 0 0 1 1 1\nVIDEO\nVIDEO\nSEAL\n";
+    let mut out = Vec::new();
+    serve(console(), &input[..], &mut out).unwrap();
+    let output = String::from_utf8(out).unwrap();
+    let lines: Vec<_> = output.lines().collect();
+    assert_eq!(lines[1], "ERR NoFrame");
+    assert_eq!(lines[2], "ERR Syntax");
+    assert_eq!(lines[3], "ERR Syntax");
+    assert_eq!(lines[5], lines[6]);
+    assert_eq!(lines[5].strip_prefix("VIDEO 1 256 240 ").unwrap().len(), 61440);
+    assert_eq!(lines[7], "VERIFIED 1");
+}
+
+#[test]
+fn forks_preserve_the_saved_prefix_and_reject_old_actions() {
+    let input = concat!(
+        "RSTEP 0 0 0 0 2 2\nSAVE\nRSTEP 0 1 2 128 3 3\nOBS\n",
+        "FORK 0\nRSTEP 0 1 2 128 3 3\nRSTEP 1 1 2 0 3 3\nOBS\n",
+        "FORK 0\nRSTEP 2 1 2 128 3 3\nOBS\nSEAL\n"
+    );
+    let mut out=Vec::new();
+    rae_host::serve_mode(console(),input.as_bytes(),&mut out,true).unwrap();
+    let output=String::from_utf8(out).unwrap();
+    let lines:Vec<_>=output.lines().collect();
+    assert_eq!(lines[0],"RAE/1 RESEARCH RAM 2048");
+    assert_eq!(lines[2],"SAVED 0 2");
+    assert_eq!(lines[5],"BRANCH 1 2 1");
+    assert_eq!(lines[6],"ERR StaleBranch");
+    assert_ne!(lines[4],lines[8]);
+    assert_eq!(lines[4],lines[11]);
+    assert_eq!(lines[12],"RESEARCH 2 5");
+}
