@@ -74,3 +74,7 @@ stateDiagram-v2
 ## 离线生成
 
 `rae-host --make-rom dock ID FILE` 或 `rae-host --make-rom pulse ID FILE` 创建一个新文件后退出，不启动标准输入输出会话。运行生成的样本使用普通 `--rom FILE` 握手，见[第七轮说明](seventh-round.md)。
+
+## 批量按键
+
+普通模式可选命令 `ROUTE id start hex`。参数依次为下一个请求编号、当前帧边界和连续 1 至 48 个十六进制字节。每两个字符编码一帧手柄，允许 00 表示等待。成功响应为 `ROUTED id end`，下一个编号为原编号加字节数，结束边界为原边界加字节数。每帧仍生成一条 STEP 记录。报错统一返回 `ERR Route`，状态与记录保持原样。重发已生效的 ROUTE 会被拒绝。研究分支不接受此命令。示例和限制见[第八轮](eighth-round.md)。

@@ -195,13 +195,19 @@ fn route(session: &mut Session<Console>, words: &[&str]) -> Option<(u32, u32)> {
     let ["ROUTE", id, start, raw] = words else {
         return None;
     };
-    if raw.is_empty() || raw.len() > 96 || raw.len() % 2 != 0 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if raw.is_empty()
+        || raw.len() > 96
+        || raw.len() % 2 != 0
+        || !raw.bytes().all(|b| b.is_ascii_hexdigit())
+    {
         return None;
     }
     let id = id.parse().ok()?;
-    let keys = (0..raw.len()).step_by(2)
+    let keys = (0..raw.len())
+        .step_by(2)
         .map(|i| u8::from_str_radix(&raw[i..i + 2], 16))
-        .collect::<Result<Vec<u8>, _>>().ok()?;
+        .collect::<Result<Vec<u8>, _>>()
+        .ok()?;
     let end = session.route(id, start.parse().ok()?, &keys).ok()?;
     Some((id, end))
 }
@@ -211,7 +217,12 @@ fn a_route_is_atomic_and_matches_individual_steps() {
     let cart = rae_nes::load(&rae_nes::field::Game::Dock.image(37)).unwrap();
     let run = |script: &str| {
         let mut output = Vec::new();
-        serve(Console(rae_nes::Nes::cold(cart.clone())), script.as_bytes(), &mut output).unwrap();
+        serve(
+            Console(rae_nes::Nes::cold(cart.clone())),
+            script.as_bytes(),
+            &mut output,
+        )
+        .unwrap();
         String::from_utf8(output).unwrap()
     };
     let batch = run("ROUTE 0 0 4030\nROUTE 0 0 +1\nROUTE 0 0 4040\nROUTE 0 0 4040\nROUTE 2 2 4080202040\nOBS\nVIDEO\nSEAL\n");
@@ -222,6 +233,9 @@ fn a_route_is_atomic_and_matches_individual_steps() {
     }
     single.push_str("OBS\nVIDEO\nSEAL\n");
     let individual = run(&single);
-    assert_eq!(batch.split_once("RAM 7 ").unwrap().1, individual.split_once("RAM 7 ").unwrap().1);
+    assert_eq!(
+        batch.split_once("RAM 7 ").unwrap().1,
+        individual.split_once("RAM 7 ").unwrap().1
+    );
     assert!(batch.ends_with("VERIFIED 7\n"));
 }

@@ -33,6 +33,9 @@ for name, sha in HASHES.items():
     actual = capture(rom, controls)
     assert capture(rom, controls) == actual
     ram, screen, audio = actual
-    print(name, "colors",len(set(screen[0])), "ram/video/audio changes",
-          [sum(a!=b for a,b in zip(r,s)) for r,s in zip(idle,actual)], flush=True)
-    print("nonzero audio", [sum(v!=0 for v in a) for a in audio])
+    changes = [sum(a != b for a, b in zip(r, s)) for r, s in zip(idle, actual)]
+    assert len(set(screen[0])) > 1 and all(changes)
+    assert all(not any(row) for row in audio[:4] + audio[-3:])
+    assert all(any(row) for row in audio[5:12])
+    print("External passed:", name, "RAM, video, audio differences", changes,
+          "and repeated observations match")
