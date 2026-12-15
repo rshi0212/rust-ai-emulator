@@ -13,7 +13,10 @@ fn main() -> Result<(), String> {
                 Some("pulse") => Game::Pulse,
                 _ => return Err("expected dock or pulse".into()),
             };
-            let id = id.to_str().and_then(|v| v.parse().ok()).ok_or("expected id 0..255")?;
+            let id = id
+                .to_str()
+                .and_then(|v| v.parse().ok())
+                .ok_or("expected id 0..255")?;
             return std::fs::File::create_new(output)
                 .and_then(|mut file| file.write_all(&game.image(id)))
                 .map_err(|e| e.to_string());

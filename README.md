@@ -4,11 +4,11 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
-> **项目阶段 · 第六轮 · 两关飞行实验与 AxROM**
+> **项目阶段 · 第七轮 · 独立 NES 样本与精灵 0 碰撞**
 >
-> 新增含菜单、失败恢复和关卡切换的 QUEST 样本，以及 Mapper 7 的无总线冲突配置。已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。当前验证范围为自制诊断程序，尚未验证通用商业游戏兼容性。
+> 可以生成 Dock 与 Pulse 两个独立的原创 NES 文件。新增精灵 0 碰撞标志的指令级近似。已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。当前验证范围为自制诊断程序，尚未验证通用商业游戏兼容性。
 
-**[运行两关实验](docs/sixth-round.md) · [验证延迟输入和 DMC](docs/fifth-round.md) · [运行音画实验](docs/fourth-round.md) · [运行第三轮挑战](docs/third-round.md) · [画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[生成 NES 样本](docs/seventh-round.md) · [运行两关实验](docs/sixth-round.md) · [验证延迟输入和 DMC](docs/fifth-round.md) · [运行音画实验](docs/fourth-round.md) · [运行第三轮挑战](docs/third-round.md) · [画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [宿主](crates/host/src/lib.rs)、[会话](crates/session/src/lib.rs) 或 [NES 平台](platforms/nes/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 

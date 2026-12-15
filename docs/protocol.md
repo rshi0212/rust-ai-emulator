@@ -70,3 +70,7 @@ stateDiagram-v2
 ## QUEST/1 标识
 
 使用 `--quest ID` 时，首行是 `QUEST/1 ID`，其后使用常规握手。新会话从标题画面开始。样本支持正常手柄输入及独立重放，观察接口不增加关卡或完成字段。[样本说明](sixth-round.md)列出画面含义。
+
+## 离线生成
+
+`rae-host --make-rom dock ID FILE` 或 `rae-host --make-rom pulse ID FILE` 创建一个新文件后退出，不启动标准输入输出会话。运行生成的样本使用普通 `--rom FILE` 握手，见[第七轮说明](seventh-round.md)。
