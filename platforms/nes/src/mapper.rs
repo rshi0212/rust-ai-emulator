@@ -118,7 +118,13 @@ impl Cartridge {
     }
     pub fn mirroring(&self) -> Mirror {
         match &self.registers {
-            Registers::Axrom(value) => if value & 16 == 0 { Mirror::Lower } else { Mirror::Upper },
+            Registers::Axrom(value) => {
+                if value & 16 == 0 {
+                    Mirror::Lower
+                } else {
+                    Mirror::Upper
+                }
+            }
             Registers::One(r) => r.mirror(),
             _ if self.vertical => Mirror::Vertical,
             _ => Mirror::Horizontal,

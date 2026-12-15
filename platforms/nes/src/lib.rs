@@ -13,9 +13,9 @@ pub mod mapper;
 pub mod nrom;
 pub mod ppu;
 mod quest;
-pub use quest::quest_image;
 pub use echo::echo_image;
 pub use lab::lab_image;
+pub use quest::quest_image;
 
 pub use ines::load;
 pub use machine::Nes;
