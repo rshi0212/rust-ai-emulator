@@ -99,3 +99,35 @@ impl Cpu {
         Ok(cycles)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{diagnostic_image, load};
+
+    #[test]
+    fn branches_charge_for_taken_and_page_crossing() {
+        let mut image = diagnostic_image();
+        image[16 + 0xfe..16 + 0x100].copy_from_slice(&[0xd0, 0xfe]);
+        let mut bus = Bus {
+            cart: load(&image).unwrap(),
+            ram: [0; 2048],
+            pad: Default::default(),
+            clock: Default::default(),
+        };
+        let mut cpu = Cpu {
+            pc: 0x80fe,
+            a: 0,
+            x: 0,
+            nz: 1,
+        };
+        assert_eq!(cpu.step(&mut bus), Ok(4));
+        assert_eq!(cpu.pc, 0x80fe);
+        cpu.nz = 0;
+        assert_eq!(cpu.step(&mut bus), Ok(2));
+        assert_eq!(cpu.pc, 0x8100);
+        cpu.pc = 0x8003;
+        assert_eq!(cpu.step(&mut bus), Ok(3));
+        assert_eq!(cpu.pc, 0x8000);
+    }
+}
