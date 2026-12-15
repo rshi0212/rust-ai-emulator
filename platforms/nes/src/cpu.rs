@@ -204,6 +204,8 @@ impl Cpu {
         u16::from_le_bytes([self.pop(bus), self.pop(bus)])
     }
 
+    pub fn accepts_irq(&self)->bool {self.p&I==0}
+
     pub fn interrupt(&mut self, bus: &mut Bus, vector: u16, software: bool) -> Result<(), Error> {
         self.push_word(bus, self.pc);
         self.push(bus, self.p | U | if software { B } else { 0 });

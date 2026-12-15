@@ -1,4 +1,4 @@
-//! Original instruction-level NTSC core. See docs/third-round.md for limits.
+//! Original instruction-level NTSC core. See docs/fourth-round.md for limits.
 
 pub mod bus;
 pub mod controller;

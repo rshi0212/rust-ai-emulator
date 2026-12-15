@@ -32,6 +32,9 @@ impl Nes {
             let mut cycles = if self.bus.ppu.take_nmi() {
                 self.cpu.interrupt(&mut self.bus, 0xfffa, false)?;
                 7
+            } else if self.bus.cart.irq() && self.cpu.accepts_irq() {
+                self.cpu.interrupt(&mut self.bus,0xfffe,false)?;
+                7
             } else {
                 u16::from(self.cpu.step(&mut self.bus)?)
             };
@@ -41,7 +44,7 @@ impl Nes {
                 cycles += stall;
                 self.odd_cycle ^= stall & 1 != 0;
             }
-            if self.bus.ppu.tick(cycles) {
+            if self.bus.ppu.advance(cycles,&mut self.bus.cart) {
                 return Ok(());
             }
         }

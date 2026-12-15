@@ -1,7 +1,7 @@
 //! A deliberately strict NTSC iNES subset. Never guess a board on invalid input.
 use crate::{Cartridge, Error, Mapper};
 
-pub const MAX_BYTES: usize = 16 + 16 * 16384;
+pub const MAX_BYTES: usize = 16 + 32 * 16384 + 32 * 8192;
 
 pub fn load(bytes: &[u8]) -> Result<Cartridge, Error> {
     let header = bytes.get(..16).ok_or(Error::Header)?;
@@ -13,6 +13,8 @@ pub fn load(bytes: &[u8]) -> Result<Cartridge, Error> {
     }
     let board = match (header[6] >> 4, header[4], header[5]) {
         (0, 1 | 2, 0 | 1) => Mapper::Nrom,
+        (1, 2 | 4 | 8 | 16, 0 | 1 | 2 | 4 | 8 | 16) => Mapper::Mmc1,
+        (4, 2 | 4 | 8 | 16 | 32, 0 | 1 | 2 | 4 | 8 | 16 | 32) => Mapper::Mmc3,
         (2, 2 | 4 | 8 | 16, 0) => Mapper::Uxrom,
         (3, 1 | 2, 1 | 2 | 4) => Mapper::Cnrom,
         _ => return Err(Error::UnsupportedBoard),

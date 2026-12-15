@@ -27,6 +27,7 @@ impl Bus {
             0x2000..=0x3fff => Ok(self.ppu.read(addr & 7, &self.cart)),
             0x4016 => Ok(self.pad.read()),
             0x4015 | 0x4017 => Ok(0),
+            0x6000..=0x7fff => self.cart.read_ram(addr),
             0x8000..=0xffff => Ok(self.cart.byte(addr)),
             _ => Err(Error::Read(addr)),
         }
@@ -45,6 +46,7 @@ impl Bus {
             }
             0x4016 => self.pad.write(value),
             0x4000..=0x4013 | 0x4015 | 0x4017 => {} // APU is not implemented.
+            0x6000..=0x7fff => self.cart.write_ram(addr,value)?,
             0x8000..=0xffff => self.cart.select(addr, value)?,
             _ => return Err(Error::Write(addr)),
         }
@@ -162,7 +164,8 @@ mod boards {
             (2, 4, 1),
             (3, 2, 3),
             (3, 1, 0),
-            (4, 2, 1),
+            (4, 3, 1),
+            (1, 3, 1),
             (0, 4, 1),
         ] {
             assert_eq!(load(&image(m, p, c)), Err(Error::UnsupportedBoard));
