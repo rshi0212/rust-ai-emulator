@@ -9,18 +9,20 @@ fn main() -> Result<(), String> {
     let image =
         match &args[usize::from(research)..] {
             [mode] if mode == "--demo" => diagnostic_image(),
-            [mode, value] if mode == "--challenge" || mode == "--lab" => {
+            [mode, value] if mode == "--challenge" || mode == "--lab" || mode == "--echo" => {
                 let id = value
                     .to_str()
                     .and_then(|s| s.parse::<u8>().ok())
                     .ok_or("challenge id must be 0..255")?;
-                let lab = mode == "--lab";
-                challenge = Some((id, lab));
-                if lab {
-                    rae_nes::lab_image(id)
+                let (profile, image) = if mode == "--echo" {
+                    ("ECHO", rae_nes::echo_image(id))
+                } else if mode == "--lab" {
+                    ("LAB", rae_nes::lab_image(id))
                 } else {
-                    challenge_image(id)
-                }
+                    ("CHALLENGE", challenge_image(id))
+                };
+                challenge = Some((id, profile));
+                image
             }
             [mode, path] if mode == "--rom" => {
                 let mut bytes = Vec::new();
@@ -30,13 +32,13 @@ fn main() -> Result<(), String> {
                 bytes
             }
             _ => return Err(
-                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --rom <path>)"
+                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --echo ID | --rom <path>)"
                     .into(),
             ),
         };
     let cart = load(&image).map_err(|e| format!("iNES: {e:?}"))?;
-    if let Some((id, lab)) = challenge {
-        println!("{}/1 {id}", if lab { "LAB" } else { "CHALLENGE" });
+    if let Some((id, profile)) = challenge {
+        println!("{profile}/1 {id}");
     }
     serve_mode(
         Console(Nes::cold(cart)),

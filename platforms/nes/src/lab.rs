@@ -6,6 +6,10 @@ fn put(code: &mut Vec<u8>, v: u8, addr: u16) {
 }
 
 pub fn lab_image(id: u8) -> Vec<u8> {
+    build(id, false)
+}
+
+pub(crate) fn build(id: u8, echo: bool) -> Vec<u8> {
     let mut image = crate::challenge_image(id);
     let (prg, chr) = image[16..].split_at_mut(16384);
     // Heart, diamond, flag. A horizontal bar follows each glyph.
@@ -88,6 +92,12 @@ pub fn lab_image(id: u8) -> Vec<u8> {
     prg[0xa50..0xa57].copy_from_slice(&[253, 225, 201, 189, 169, 150, 126]);
     code.extend([0xbd, 0x50, 0x8a, 0x8d, 2, 0x40]);
     put(&mut code, 0x08, 0x4003);
+    if echo {
+        put(&mut code, 0x0f, 0x4010);
+        put(&mut code, 0x30, 0x4012);
+        put(&mut code, 1, 0x4013);
+        put(&mut code, 0x11, 0x4015);
+    }
     code.extend([0x4c, 0, 0x80]);
     assert!(code.len() < 512);
     prg[0x800..0x800 + code.len()].copy_from_slice(&code);

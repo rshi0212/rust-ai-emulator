@@ -37,7 +37,8 @@ impl Nes {
             let mut cycles = if self.bus.ppu.take_nmi() {
                 self.cpu.interrupt(&mut self.bus, 0xfffa, false)?;
                 7
-            } else if (self.bus.cart.irq() || self.bus.apu.irq_pending()) && self.cpu.accepts_irq() {
+            } else if (self.bus.cart.irq() || self.bus.apu.irq_pending()) && self.cpu.accepts_irq()
+            {
                 self.cpu.interrupt(&mut self.bus, 0xfffe, false)?;
                 7
             } else {

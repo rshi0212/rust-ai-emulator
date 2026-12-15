@@ -116,7 +116,13 @@ mod tests {
         d.write(0x4012, 3);
         d.write(0x4015, 16);
         assert_eq!(d.status(), 16);
-        assert_eq!(d.fetch(&mut |a| { assert_eq!(a, 0xc0c0); 1 }), 4);
+        assert_eq!(
+            d.fetch(&mut |a| {
+                assert_eq!(a, 0xc0c0);
+                1
+            }),
+            4
+        );
         assert_eq!(d.status(), 128);
         d.write(0x4015, 0);
         for _ in 0..8 {
@@ -159,7 +165,10 @@ mod tests {
         d.write(0x4015, 16);
         let mut seen = Vec::new();
         for _ in 0..65 {
-            d.fetch(&mut |a| { seen.push(a); 0 });
+            d.fetch(&mut |a| {
+                seen.push(a);
+                0
+            });
             for _ in 0..8 {
                 d.clock();
             }
