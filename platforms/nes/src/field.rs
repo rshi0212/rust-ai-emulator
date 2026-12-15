@@ -123,9 +123,8 @@ impl Game {
             input.extend([0x85, mirror]);
         }
         for key in 0..8u8 {
-            input.extend([0xad, 0x16, 0x40, 0x29, 1, 0xf0, if relay { 11 } else { 7 }]);
-            if relay { 11 } else { 7 },
-            ]);
+            let skip = if relay { 11 } else { 7 };
+            input.extend([0xad, 0x16, 0x40, 0x29, 1, 0xf0, skip]);
             if relay {
                 input.extend([0xa9, 1 << key, 0x85, mirror]);
             }
