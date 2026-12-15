@@ -33,6 +33,15 @@ jobs:
         run: |
           cargo build --release --frozen -p rae-host
           python3 tests/external_audio.py target/independent
+      - name: Identify public test images and protect existing cartridges
+        run: |
+          for game in dock pulse relay; do
+            target/release/rae-host --make-rom "$game" 37 "target/$game-37.nes"
+          done
+          target/release/rae-host --make-rom relay 165 target/relay-165.nes
+          sha256sum target/*.nes
+          echo '7acf363a6a1561892509f3c96f277442b84ae420b039e9702436aac9df7b94c2  target/dock-37.nes' | sha256sum -c -
+          echo 'c40912f62cc06e8235ff0111a1941a6366fb52c2c51ee91d9a2b2f3a944c0d13  target/pulse-37.nes' | sha256sum -c -
       - name: Verify formatting
         if: always()
         run: |

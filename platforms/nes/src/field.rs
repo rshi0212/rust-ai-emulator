@@ -6,6 +6,7 @@ mod art;
 pub enum Game {
     Dock,
     Pulse,
+    Relay,
 }
 
 const LANES: [(u8, u8); 13] = [
@@ -56,6 +57,22 @@ impl Game {
                 }
                 state
             }
+            Self::Relay => {
+                // Six latches. The high bit changes which outcome is rare.
+                // A tripped latch requires a new cold start. WAIT never trips it.
+                if state >= 6 {
+                    return state;
+                }
+                let code = (id & 127)
+                    .rotate_left(u32::from(state))
+                    .wrapping_add(state * 3);
+                match key.wrapping_sub(code) & 7 {
+                    0 => state + 1,
+                    1 | 2 if id >= 128 => state + 1,
+                    1..=3 => state + 8,
+                    _ => state,
+                }
+            }
             Self::Pulse => {
                 // Three independent binary switches wired to overlapping lamps.
                 if state == 7 {
@@ -94,35 +111,38 @@ impl Game {
         init.extend([0xa9, 0x1e, 0x8d, 1, 0x20, 0x4c, 0, 0x80]);
         prg[0x300..0x300 + init.len()].copy_from_slice(&init);
         prg[0x3ffc..0x3ffe].copy_from_slice(&[0, 0x83]);
-        // Keep the full state in Y. Only inventory (Dock) or lamps (Pulse)
-        // live in CPU RAM. The other byte is a free-running clock.
+        // Keep the state in Y. Dock exposes inventory, Pulse exposes lamps.
+        // Relay adds a transient mirror and a scrambled persistent state.
         let mut input = vec![
             0xad, 2, 0x20, 0x10, 0xfb, 0xa9, 1, 0x8d, 0x16, 0x40, 0xa9, 0, 0x8d, 0x16, 0x40,
         ];
+        let relay = self == Self::Relay;
+        let mirror = 0x20 + (id >> 3);
+        if relay {
+            // A is zero just after the strobe. Reflect input for one frame.
+            input.extend([0x85, mirror]);
+        }
         for key in 0..8u8 {
-            input.extend([
-                0xad,
-                0x16,
-                0x40,
-                0x29,
-                1,
-                0xf0,
-                7,
-                0xb9,
-                key * 32,
-                0x90,
-                0xa8,
-                0x4c,
-                0,
-                0x81,
+            input.extend([0xad, 0x16, 0x40, 0x29, 1, 0xf0, if relay { 11 } else { 7 }]);
+            if relay { 11 } else { 7 },
             ]);
+            if relay {
+                input.extend([0xa9, 1 << key, 0x85, mirror]);
+            }
+            input.extend([0xb9, key * 32, 0x90, 0xa8, 0x4c, 0, 0x81]);
             for state in 0..32 {
                 prg[0x1000 + usize::from(key) * 32 + usize::from(state)] =
                     self.next(id, state, key);
             }
         }
         input.extend([0x4c, 0, 0x81]);
+        assert!(input.len() <= 256);
         prg[..input.len()].copy_from_slice(&input);
+        if relay {
+            for n in 0..32u8 {
+                prg[0x1100 + usize::from(n)] = n.wrapping_mul(id.wrapping_mul(2) | 1);
+            }
+        }
         let mut draw = vec![
             0xe6,
             2,
@@ -137,6 +157,10 @@ impl Game {
             3,
             0x20,
         ];
+        if relay {
+            // LDA $9100,Y instead of TYA / AND. No progress order in RAM.
+            draw[2..5].copy_from_slice(&[0xb9, 0, 0x91]);
+        }
         for state in 0..32u8 {
             for (i, byte) in art::objects(self, id, state).into_iter().enumerate() {
                 prg[0x2000 + i * 32 + usize::from(state)] = byte;
@@ -193,6 +217,48 @@ mod tests {
                     nes.frame(1 << (id.wrapping_add(n) & 7)).unwrap();
                 }
                 assert_eq!(nes.ram()[0x60 + usize::from(id & 31)], 7);
+            }
+        }
+    }
+
+    #[test]
+    fn relay_has_both_branch_distributions_and_separate_terminal_states() {
+        for id in 0..=255 {
+            for stage in 0..6 {
+                let edges: Vec<_> = (0..8).map(|k| Game::Relay.next(id, stage, k)).collect();
+                let count = |v| edges.iter().filter(|&&n| n == v).count();
+                assert_eq!(count(stage), 4);
+                assert_eq!(count(stage + 1), if id < 128 { 1 } else { 3 });
+                assert_eq!(count(stage + 8), if id < 128 { 3 } else { 1 });
+                for k in 0..8 {
+                    assert_eq!(Game::Relay.next(id, stage + 8, k), stage + 8);
+                    assert_eq!(Game::Relay.next(id, 6, k), 6);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn relay_exposes_an_echo_a_hidden_transition_and_a_real_finish() {
+        for id in [0, 37, 165, 255] {
+            let mut game = Nes::cold(load(&Game::Relay.image(id)).unwrap());
+            let echo = 0x20 + usize::from(id >> 3);
+            let stored = 0x60 + usize::from(id & 31);
+            for n in 0..6 {
+                let key = (0..8).find(|&k| Game::Relay.next(id, n, k) == n + 1).unwrap();
+                let mut idle = game.clone();
+                idle.frame(0).unwrap();
+                game.frame(1 << key).unwrap();
+                assert_eq!(game.ram()[echo], 1 << key);
+                assert_ne!(game.ram()[stored], idle.ram()[stored]);
+                if n % 2 == 0 {
+                    assert_eq!(game.video(), idle.video());
+                }
+                let value = game.ram()[stored];
+                game.frame(0).unwrap();
+                assert_eq!(game.ram()[echo], 0);
+                assert_eq!(game.ram()[stored], value);
+                assert_eq!(game.video()[29 * 256 + 200] == 48, n == 5);
             }
         }
     }

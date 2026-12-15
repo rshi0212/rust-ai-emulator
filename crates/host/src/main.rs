@@ -11,7 +11,8 @@ fn main() -> Result<(), String> {
             let game = match game.to_str() {
                 Some("dock") => Game::Dock,
                 Some("pulse") => Game::Pulse,
-                _ => return Err("expected dock or pulse".into()),
+                Some("relay") => Game::Relay,
+                _ => return Err("expected dock, pulse or relay".into()),
             };
             let id = id
                 .to_str()

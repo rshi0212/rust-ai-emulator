@@ -1,4 +1,4 @@
-//! Original CHR tiles, nametable and OAM layouts for the two cartridges.
+//! Original CHR tiles, nametable and OAM layouts for the field cartridges.
 use super::{Game, LANES};
 
 fn xy(id: u8, n: u8) -> (u8, u8) {
@@ -9,6 +9,8 @@ fn xy(id: u8, n: u8) -> (u8, u8) {
 
 fn glyph(c: char) -> [u8; 7] {
     match c {
+        'R' => [30, 17, 17, 30, 20, 18, 17],
+        'Y' => [17, 17, 17, 10, 4, 4, 4],
         'D' => [30, 17, 17, 17, 17, 17, 30],
         'O' => [14, 17, 17, 17, 17, 17, 14],
         'C' => [14, 17, 16, 16, 16, 17, 14],
@@ -57,10 +59,10 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
             }
         }
     }
-    let title = if game == Game::Dock {
-        "D O C K"
-    } else {
-        "P U L S E"
+    let title = match game {
+        Game::Dock => "D O C K",
+        Game::Pulse => "P U L S E",
+        Game::Relay => "R E L A Y",
     };
     for (s, y) in [(title, 29), ("LIVE", 212)] {
         let start = if y == 212 { 54 } else { 128 - 4 * s.len() };
@@ -132,6 +134,16 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
             }
         }
     } else {
+        if game == Game::Relay {
+            for i in 0..6 {
+                let x = 48 + (i / 2) * 64 + (i % 2) * 16;
+                for j in 0..10 {
+                    dot(x + j + 4, 76, 3);
+                    dot(x + j + 4, 78, 2);
+                    dot(x + j + 4, 80, 1);
+                }
+            }
+        }
         for x in 40..216 {
             for y in [96, 157] {
                 dot(x, y, 2);
@@ -180,10 +192,10 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
     for (i, t) in unique.iter().enumerate() {
         chr[16 * i..16 * i + 16].copy_from_slice(t);
     }
-    let palette = if game == Game::Dock {
-        [15, 1, 33, 48]
-    } else {
-        [15, 3, 35, 48]
+    let palette = match game {
+        Game::Dock => [15, 1, 33, 48],
+        Game::Pulse => [15, 3, 35, 48],
+        Game::Relay => [15, 12, 40, 48],
     };
     prg[0x200..0x204].copy_from_slice(&palette);
     prg[0x210..0x220]
@@ -256,7 +268,11 @@ pub(super) fn objects(game: Game, id: u8, state: u8) -> [u8; 24] {
         state == 27
     } else {
         for i in 0..3 {
-            let on = state & (1 << i) != 0;
+            let on = if game == Game::Relay {
+                usize::from(state & 7) / 2 > i
+            } else {
+                state & (1 << i) != 0
+            };
             oam[i * 4..i * 4 + 4].copy_from_slice(&[
                 123,
                 if on { 5 } else { 4 },
@@ -264,7 +280,14 @@ pub(super) fn objects(game: Game, id: u8, state: u8) -> [u8; 24] {
                 60 + 64 * i as u8,
             ]);
         }
-        state == 7
+        if game == Game::Relay {
+            if state >= 8 {
+                oam[12..16].copy_from_slice(&[163, 6, 0, 60 + 64 * ((state & 7) / 2)]);
+            }
+            state == 6
+        } else {
+            state == 7
+        }
     };
     if done {
         oam[20..24].copy_from_slice(&[28, 6, 1, 200]);
