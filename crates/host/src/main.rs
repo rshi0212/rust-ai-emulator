@@ -12,7 +12,8 @@ fn main() -> Result<(), String> {
                 Some("dock") => Game::Dock,
                 Some("pulse") => Game::Pulse,
                 Some("relay") => Game::Relay,
-                _ => return Err("expected dock, pulse or relay".into()),
+                Some("duet") => Game::Duet,
+                _ => return Err("expected dock, pulse, relay or duet".into()),
             };
             let id = id
                 .to_str()

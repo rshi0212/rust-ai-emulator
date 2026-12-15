@@ -1,12 +1,14 @@
 //! Self-contained NROM programs for black-box, multi-episode experiments.
 //! The host makes the image once. No game callbacks are used during play.
 mod art;
+pub mod duet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Game {
     Dock,
     Pulse,
     Relay,
+    Duet,
 }
 
 const LANES: [(u8, u8); 13] = [
@@ -57,6 +59,7 @@ impl Game {
                 }
                 state
             }
+            Self::Duet => unreachable!("Duet uses a full controller latch"),
             Self::Relay => {
                 // Six latches. The high bit changes which outcome is rare.
                 // A tripped latch requires a new cold start. WAIT never trips it.
@@ -108,6 +111,9 @@ impl Game {
                 0xbd, 0, source, 0x8d, 7, 0x20, 0xe8, 0xe0, count, 0xd0, 0xf5,
             ]);
         }
+        if self == Self::Duet {
+            init.extend([0xa2, 0]);
+        }
         init.extend([0xa9, 0x1e, 0x8d, 1, 0x20, 0x4c, 0, 0x80]);
         prg[0x300..0x300 + init.len()].copy_from_slice(&init);
         prg[0x3ffc..0x3ffe].copy_from_slice(&[0, 0x83]);
@@ -122,16 +128,20 @@ impl Game {
             // A is zero just after the strobe. Reflect input for one frame.
             input.extend([0x85, mirror]);
         }
-        for key in 0..8u8 {
-            let skip = if relay { 11 } else { 7 };
-            input.extend([0xad, 0x16, 0x40, 0x29, 1, 0xf0, skip]);
-            if relay {
-                input.extend([0xa9, 1 << key, 0x85, mirror]);
-            }
-            input.extend([0xb9, key * 32, 0x90, 0xa8, 0x4c, 0, 0x81]);
-            for state in 0..32 {
-                prg[0x1000 + usize::from(key) * 32 + usize::from(state)] =
-                    self.next(id, state, key);
+        if self == Self::Duet {
+            duet::program(&mut input, prg, id, mirror);
+        } else {
+            for key in 0..8u8 {
+                let skip = if relay { 11 } else { 7 };
+                input.extend([0xad, 0x16, 0x40, 0x29, 1, 0xf0, skip]);
+                if relay {
+                    input.extend([0xa9, 1 << key, 0x85, mirror]);
+                }
+                input.extend([0xb9, key * 32, 0x90, 0xa8, 0x4c, 0, 0x81]);
+                for state in 0..32 {
+                    prg[0x1000 + usize::from(key) * 32 + usize::from(state)] =
+                        self.next(id, state, key);
+                }
             }
         }
         input.extend([0x4c, 0, 0x81]);
@@ -156,6 +166,9 @@ impl Game {
             3,
             0x20,
         ];
+        if self == Self::Duet {
+            draw[6] = 0x60 + (id % 91);
+        }
         if relay {
             // LDA $9100,Y instead of TYA / AND. No progress order in RAM.
             draw[2..5].copy_from_slice(&[0xb9, 0, 0x91]);
