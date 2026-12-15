@@ -9,12 +9,14 @@ fn main() -> Result<(), String> {
     let image =
         match &args[usize::from(research)..] {
             [mode] if mode == "--demo" => diagnostic_image(),
-            [mode, value] if mode == "--challenge" || mode == "--lab" || mode == "--echo" => {
+            [mode, value] if mode == "--challenge" || mode == "--lab" || mode == "--echo" || mode == "--quest" => {
                 let id = value
                     .to_str()
                     .and_then(|s| s.parse::<u8>().ok())
                     .ok_or("challenge id must be 0..255")?;
-                let (profile, image) = if mode == "--echo" {
+                let (profile, image) = if mode == "--quest" {
+                    ("QUEST", rae_nes::quest_image(id))
+                } else if mode == "--echo" {
                     ("ECHO", rae_nes::echo_image(id))
                 } else if mode == "--lab" {
                     ("LAB", rae_nes::lab_image(id))
@@ -32,7 +34,7 @@ fn main() -> Result<(), String> {
                 bytes
             }
             _ => return Err(
-                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --echo ID | --rom <path>)"
+                "usage: rae-host [--research] (--demo | --challenge ID | --lab ID | --echo ID | --quest ID | --rom <path>)"
                     .into(),
             ),
         };

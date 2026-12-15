@@ -10,6 +10,14 @@ pub fn lab_image(id: u8) -> Vec<u8> {
 }
 
 pub(crate) fn build(id: u8, echo: bool) -> Vec<u8> {
+    generate(id,echo,false)
+}
+
+pub(crate) fn course(id:u8) -> Vec<u8> {
+    generate(id,false,true)
+}
+
+fn generate(id:u8,echo:bool,quest:bool)->Vec<u8>{
     let mut image = crate::challenge_image(id);
     let (prg, chr) = image[16..].split_at_mut(16384);
     // Heart, diamond, flag. A horizontal bar follows each glyph.
@@ -51,6 +59,9 @@ pub(crate) fn build(id: u8, echo: bool) -> Vec<u8> {
         0xa5, 0x21, 0x38, 0xe9, 1, 0x29, 15, 0xa8, 0xb9, 0x40, 0x8a, 0x85, lives,
     ]);
     prg[0xa40..0xa50].copy_from_slice(&[3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1]);
+    if quest {
+        crate::quest::hud(&mut code,id,stage,lives,points);
+    }
     put(&mut code, 0, 0x2003);
     for tile in 0..4u8 {
         code.extend([
@@ -84,6 +95,9 @@ pub(crate) fn build(id: u8, echo: bool) -> Vec<u8> {
             put(&mut code, 0, 0x2004);
             put(&mut code, 204 + 8 * part, 0x2004);
         }
+    }
+    if quest {
+        crate::quest::banner(&mut code,id);
     }
     // The pitch follows the position. Only the CPU writes to the APU.
     put(&mut code, 1, 0x4015);

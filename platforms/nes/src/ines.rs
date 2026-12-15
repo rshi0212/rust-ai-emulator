@@ -12,6 +12,7 @@ pub fn load(bytes: &[u8]) -> Result<Cartridge, Error> {
         return Err(Error::UnsupportedBoard);
     }
     let board = match (header[6] >> 4, header[4], header[5]) {
+        (7, 2 | 4 | 8 | 16, 0) => Mapper::Axrom,
         (0, 1 | 2, 0 | 1) => Mapper::Nrom,
         (1, 2 | 4 | 8 | 16, 0 | 1 | 2 | 4 | 8 | 16) => Mapper::Mmc1,
         (4, 2 | 4 | 8 | 16 | 32, 0 | 1 | 2 | 4 | 8 | 16 | 32) => Mapper::Mmc3,

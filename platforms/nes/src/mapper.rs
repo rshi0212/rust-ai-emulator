@@ -15,6 +15,7 @@ pub enum Mapper {
     Uxrom,
     Cnrom,
     Mmc3,
+    Axrom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,7 @@ pub enum Mirror {
 enum Registers {
     Fixed,
     Discrete(usize),
+    Axrom(u8),
     One(mmc1::Mmc1),
     Three(mmc3::Mmc3),
 }
@@ -49,6 +51,7 @@ pub struct Cartridge {
 impl Cartridge {
     pub(crate) fn new(board: Mapper, prg: &[u8], chr: &[u8], vertical: bool) -> Self {
         let registers = match board {
+            Mapper::Axrom => Registers::Axrom(0),
             Mapper::Nrom => Registers::Fixed,
             Mapper::Mmc1 => Registers::One(Default::default()),
             Mapper::Mmc3 => Registers::Three(Default::default()),
@@ -115,6 +118,7 @@ impl Cartridge {
     }
     pub fn mirroring(&self) -> Mirror {
         match &self.registers {
+            Registers::Axrom(value) => if value & 16 == 0 { Mirror::Lower } else { Mirror::Upper },
             Registers::One(r) => r.mirror(),
             _ if self.vertical => Mirror::Vertical,
             _ => Mirror::Horizontal,
@@ -127,6 +131,7 @@ impl Cartridge {
         let i = usize::from(addr - 0x8000);
         let size = self.prg.len();
         let index = match &self.registers {
+            Registers::Axrom(value) => (usize::from(value & 7) * 32768 + i) % size,
             Registers::One(r) => r.prg(i, size),
             Registers::Three(r) => r.prg(i, size),
             Registers::Discrete(bank) if self.board == Mapper::Uxrom => {
@@ -144,6 +149,7 @@ impl Cartridge {
         let before = self.byte(addr);
         match &mut self.registers {
             Registers::Fixed => return Err(Error::Write(addr)),
+            Registers::Axrom(reg) => *reg = value & 0x17,
             Registers::One(r) => r.write(addr, value),
             Registers::Three(r) => r.write(addr, value, &mut self.vertical),
             Registers::Discrete(bank) => {

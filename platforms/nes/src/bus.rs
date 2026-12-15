@@ -161,8 +161,36 @@ mod boards {
     }
 
     #[test]
+    fn axrom_switches_whole_window_and_single_screen_independently() {
+        let mut rom = image(7,16,0);
+        rom[16+32765]=128;
+        for bank in 0..8 {
+            rom[16+bank*32768]=bank as u8;
+            rom[16+bank*32768+32767]=0x80+bank as u8;
+        }
+        let mut bus = Bus::new(load(&rom).unwrap());
+        address(&mut bus,0x2000);
+        bus.write(0x2007,47).unwrap();
+        let mut original=bus.clone();
+        bus.write(0x8000,0x17).unwrap();
+        assert_eq!(bus.read(0x8000),Ok(7));
+        assert_eq!(bus.read(0xffff),Ok(0x87));
+        assert_eq!(original.read(0xffff),Ok(0x80));
+        address(&mut bus,0x2400);
+        bus.write(0x2007,63).unwrap();
+        for (reg,expected) in [(1,47),(0x11,63)] {
+            bus.write(0xffff,reg).unwrap();
+            address(&mut bus,0x2c00);
+            bus.read(0x2007).unwrap();
+            assert_eq!(bus.read(0x2007),Ok(expected));
+        }
+    }
+
+    #[test]
     fn invalid_board_sizes_are_rejected_before_mapping() {
         for (m, p, c) in [
+            (7, 1, 0),
+            (7, 2, 1),
             (2, 3, 0),
             (2, 4, 1),
             (3, 2, 3),
