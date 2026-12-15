@@ -48,9 +48,26 @@ jobs:
           for id in 37 47 101 202; do
             target/release/rae-host --make-rom duet "$id" "target/duet-$id.nes"
           done
-          sha256sum target/duet-*.nes
+          mkdir target/duet
+          cp target/duet-*.nes LICENSE target/duet/
+          cd target/duet
+          cat > SHA256SUMS <<'SHA'
+          516649e49e594f74a001f9f4956c148d6567d3cdd600fdf4bef734eb2859a4bd  duet-37.nes
+          51ad7290b40ce5896e8cd7e18f5ac238abb9342d05af69f4f2dac512d7f4ef0e  duet-47.nes
+          a96635d4d36cf7661bbd79ae3ef1c69fb4b072a4bb69515312380c5407329203  duet-101.nes
+          47229a242abc0a0e2f1a35ac04a3b35cc6bed2362e54aa2141d40f5ca1fbc1fd  duet-202.nes
+          SHA
+          sha256sum -c SHA256SUMS
       - name: Verify formatting
         if: always()
         run: |
           cargo fmt --all
           git diff --exit-code -- '*.rs'
+      - name: Package only the four generated original samples
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Rust-AI-Emulator-Duet
+          path: target/duet/
+          if-no-files-found: error
+          retention-days: 30
