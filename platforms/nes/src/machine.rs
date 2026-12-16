@@ -31,6 +31,19 @@ impl Nes {
     }
 
     pub fn frame(&mut self, buttons: u8) -> Result<(), Error> {
+        self.bus.second = None;
+        self.advance(buttons)
+    }
+
+    /// Advance one frame with both serial controllers connected. Both bytes
+    /// use A, B, Select, Start, Up, Down, Left, Right from bit 0 to bit 7.
+    /// Use consistently for a two-player run. Calling frame disconnects P2.
+    pub fn frame_with_pads(&mut self, first: u8, second: u8) -> Result<(), Error> {
+        self.bus.second.get_or_insert_default().buttons = second;
+        self.advance(first)
+    }
+
+    fn advance(&mut self, buttons: u8) -> Result<(), Error> {
         self.bus.apu.pcm.clear();
         self.bus.pad.buttons = buttons;
         loop {
@@ -81,4 +94,21 @@ fn cpu_hears_sample_end_irq_and_acknowledges_it() {
     nes.frame(0).unwrap();
     assert_eq!(&nes.ram()[3..5], &[128, 1]);
     assert!(nes.audio().contains(&(16 * 72)));
+}
+
+#[test]
+fn second_controller_survives_forks_and_disconnects_on_single_input() {
+    let mut nes = Nes::cold(crate::load(&crate::diagnostic_image()).unwrap());
+    nes.frame_with_pads(1, 2).unwrap();
+    nes.bus.write(0x4016, 1).unwrap();
+    nes.bus.write(0x4016, 0).unwrap();
+    assert_eq!(nes.bus.read(0x4017), Ok(0));
+    let mut fork = nes.clone();
+    fork.frame_with_pads(0, 0).unwrap();
+    nes.frame_with_pads(0, 0).unwrap();
+    assert_eq!(nes, fork);
+    assert_eq!(fork.bus.read(0x4017), nes.bus.read(0x4017));
+    nes.frame(0).unwrap();
+    assert!(nes.bus.second.is_none());
+    assert!(fork.bus.second.is_some());
 }

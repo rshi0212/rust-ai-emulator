@@ -1,4 +1,4 @@
-//! Serial pad 1. The input byte is A, B, Select, Start, Up, Down, Left, Right (LSB first).
+//! Serial controller. The input byte is A, B, Select, Start, Up, Down, Left, Right (LSB first).
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Pad {

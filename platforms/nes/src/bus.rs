@@ -6,6 +6,7 @@ pub(crate) struct Bus {
     pub cart: Cartridge,
     pub ram: [u8; 2048],
     pub pad: Pad,
+    pub second: Option<Pad>,
     pub ppu: Ppu,
     pub apu: crate::apu::Apu,
     pub dma: bool,
@@ -17,6 +18,7 @@ impl Bus {
             cart,
             ram: [0; 2048],
             pad: Pad::default(),
+            second: None,
             ppu: Ppu::new(),
             apu: crate::apu::Apu::new(),
             dma: false,
@@ -29,7 +31,7 @@ impl Bus {
             0x2000..=0x3fff => Ok(self.ppu.read(addr & 7, &self.cart)),
             0x4016 => Ok(self.pad.read()),
             0x4015 => Ok(self.apu.read_status()),
-            0x4017 => Ok(0),
+            0x4017 => Ok(self.second.as_mut().map_or(0, Pad::read)),
             0x6000..=0x7fff => self.cart.read_ram(addr),
             0x8000..=0xffff => Ok(self.cart.byte(addr)),
             _ => Err(Error::Read(addr)),
@@ -47,7 +49,12 @@ impl Bus {
                 }
                 self.dma = true;
             }
-            0x4016 => self.pad.write(value),
+            0x4016 => {
+                self.pad.write(value);
+                if let Some(second) = &mut self.second {
+                    second.write(value);
+                }
+            }
             0x4000..=0x4013 | 0x4015 | 0x4017 => self.apu.write(addr, value),
             0x6000..=0x7fff => self.cart.write_ram(addr, value)?,
             0x8000..=0xffff => self.cart.select(addr, value)?,
@@ -204,5 +211,26 @@ mod boards {
         let mut extra = image(0, 2, 0);
         extra.push(42);
         assert_eq!(load(&extra), Err(Error::Length));
+    }
+}
+
+#[test]
+fn shared_latch_independent_shift_and_apu_write() {
+    let mut bus = Bus::new(crate::load(&crate::diagnostic_image()).unwrap());
+    assert_eq!(bus.read(0x4017), Ok(0));
+    bus.pad.buttons = 0x69;
+    bus.second.get_or_insert_default().buttons = 0x96;
+    bus.write(0x4016, 1).unwrap();
+    assert_eq!(bus.read(0x4016), Ok(1));
+    assert_eq!(bus.read(0x4017), Ok(0));
+    bus.write(0x4016, 0).unwrap();
+    bus.pad.buttons = 0;
+    bus.second.as_mut().unwrap().buttons = 0;
+    bus.write(0x4017, 0x80).unwrap();
+    for (port, expected) in [(0x4017, 0x96u8), (0x4016, 0x69)] {
+        for bit in 0..8 {
+            assert_eq!(bus.read(port), Ok((expected >> bit) & 1));
+        }
+        assert_eq!(bus.read(port), Ok(1));
     }
 }
