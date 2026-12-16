@@ -26,6 +26,7 @@ fn glyph(c: char) -> [u8; 7] {
         'N' => [17, 25, 25, 21, 19, 19, 17],
         'A' => [14, 17, 17, 31, 17, 17, 17],
         'G' => [14, 17, 16, 23, 17, 17, 14],
+        'W' => [17, 17, 17, 21, 21, 27, 17],
         'V' => [17, 17, 17, 17, 17, 10, 4],
         _ => [0; 7],
     }
@@ -67,6 +68,7 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
         Game::Relay => "R E L A Y",
         Game::Duet => "D U E T",
         Game::Tempo => "T E M P O",
+        Game::Weave => "W E A V E",
     };
     for (s, y) in [(title, 29), ("LIVE", 212)] {
         let start = if y == 212 { 54 } else { 128 - 4 * s.len() };
@@ -202,6 +204,7 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
         Game::Relay => [15, 12, 40, 48],
         Game::Duet => [15, 2, 34, 48],
         Game::Tempo => [15, 6, 39, 48],
+        Game::Weave => [15, 4, 36, 48],
     };
     prg[0x200..0x204].copy_from_slice(&palette);
     prg[0x210..0x220]
@@ -260,7 +263,7 @@ pub(super) fn tiles(game: Game, id: u8, prg: &mut [u8], chr: &mut [u8]) {
 }
 
 pub(super) fn objects(game: Game, id: u8, state: u8) -> [u8; 24] {
-    if matches!(game, Game::Duet | Game::Tempo) {
+    if matches!(game, Game::Duet | Game::Tempo | Game::Weave) {
         let lamps = [0, 1, 3, 7].get(usize::from(state)).copied().unwrap_or(0);
         let mut sprites = objects(Game::Pulse, id, lamps);
         if state == 4 {

@@ -3,6 +3,7 @@
 mod art;
 pub mod duet;
 pub mod tempo;
+pub mod weave;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Game {
@@ -11,6 +12,7 @@ pub enum Game {
     Relay,
     Duet,
     Tempo,
+    Weave,
 }
 
 const LANES: [(u8, u8); 13] = [
@@ -61,7 +63,9 @@ impl Game {
                 }
                 state
             }
-            Self::Duet | Self::Tempo => unreachable!("This game uses a full controller latch"),
+            Self::Duet | Self::Tempo | Self::Weave => {
+                unreachable!("This game uses a full controller latch")
+            }
             Self::Relay => {
                 // Six latches. The high bit changes which outcome is rare.
                 // A tripped latch requires a new cold start. WAIT never trips it.
@@ -113,7 +117,7 @@ impl Game {
                 0xbd, 0, source, 0x8d, 7, 0x20, 0xe8, 0xe0, count, 0xd0, 0xf5,
             ]);
         }
-        if matches!(self, Self::Duet | Self::Tempo) {
+        if matches!(self, Self::Duet | Self::Tempo | Self::Weave) {
             init.extend([0xa2, 0]);
         }
         init.extend([0xa9, 0x1e, 0x8d, 1, 0x20, 0x4c, 0, 0x80]);
@@ -130,7 +134,9 @@ impl Game {
             // A is zero just after the strobe. Reflect input for one frame.
             input.extend([0x85, mirror]);
         }
-        if self == Self::Tempo {
+        if self == Self::Weave {
+            weave::program(&mut input, prg, id, mirror);
+        } else if self == Self::Tempo {
             tempo::program(&mut input, prg, id, mirror);
         } else if self == Self::Duet {
             duet::program(&mut input, prg, id, mirror);
@@ -170,7 +176,7 @@ impl Game {
             3,
             0x20,
         ];
-        if matches!(self, Self::Duet | Self::Tempo) {
+        if matches!(self, Self::Duet | Self::Tempo | Self::Weave) {
             draw[6] = 0x60 + (id % 91);
         }
         if relay {

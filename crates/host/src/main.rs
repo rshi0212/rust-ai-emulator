@@ -12,9 +12,10 @@ fn main() -> Result<(), String> {
                 Some("dock") => Game::Dock,
                 Some("pulse") => Game::Pulse,
                 Some("relay") => Game::Relay,
+                Some("weave") => Game::Weave,
                 Some("tempo") => Game::Tempo,
                 Some("duet") => Game::Duet,
-                _ => return Err("expected dock, pulse, relay, duet or tempo".into()),
+                _ => return Err("expected dock, pulse, relay, duet, tempo or weave".into()),
             };
             let id = id
                 .to_str()
