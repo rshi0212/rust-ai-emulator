@@ -58,6 +58,15 @@ jobs:
           47229a242abc0a0e2f1a35ac04a3b35cc6bed2362e54aa2141d40f5ca1fbc1fd  duet-202.nes
           SHA
           sha256sum -c SHA256SUMS
+      - name: Build the timing cartridges
+        run: |
+          mkdir target/tempo
+          cp LICENSE target/tempo/
+          for id in 37 47 101; do
+            target/release/rae-host --make-rom tempo "$id" "target/tempo/tempo-$id.nes"
+          done
+          cd target/tempo
+          sha256sum *.nes | tee SHA256SUMS
       - name: Verify formatting
         if: always()
         run: |
@@ -69,5 +78,13 @@ jobs:
         with:
           name: Rust-AI-Emulator-Duet
           path: target/duet/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Package only the three timing samples
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Rust-AI-Emulator-Tempo
+          path: target/tempo/
           if-no-files-found: error
           retention-days: 30

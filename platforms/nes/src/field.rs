@@ -2,6 +2,7 @@
 //! The host makes the image once. No game callbacks are used during play.
 mod art;
 pub mod duet;
+pub mod tempo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Game {
@@ -9,6 +10,7 @@ pub enum Game {
     Pulse,
     Relay,
     Duet,
+    Tempo,
 }
 
 const LANES: [(u8, u8); 13] = [
@@ -59,7 +61,7 @@ impl Game {
                 }
                 state
             }
-            Self::Duet => unreachable!("Duet uses a full controller latch"),
+            Self::Duet | Self::Tempo => unreachable!("This game uses a full controller latch"),
             Self::Relay => {
                 // Six latches. The high bit changes which outcome is rare.
                 // A tripped latch requires a new cold start. WAIT never trips it.
@@ -111,7 +113,7 @@ impl Game {
                 0xbd, 0, source, 0x8d, 7, 0x20, 0xe8, 0xe0, count, 0xd0, 0xf5,
             ]);
         }
-        if self == Self::Duet {
+        if matches!(self, Self::Duet | Self::Tempo) {
             init.extend([0xa2, 0]);
         }
         init.extend([0xa9, 0x1e, 0x8d, 1, 0x20, 0x4c, 0, 0x80]);
@@ -128,7 +130,9 @@ impl Game {
             // A is zero just after the strobe. Reflect input for one frame.
             input.extend([0x85, mirror]);
         }
-        if self == Self::Duet {
+        if self == Self::Tempo {
+            tempo::program(&mut input, prg, id, mirror);
+        } else if self == Self::Duet {
             duet::program(&mut input, prg, id, mirror);
         } else {
             for key in 0..8u8 {
@@ -166,7 +170,7 @@ impl Game {
             3,
             0x20,
         ];
-        if self == Self::Duet {
+        if matches!(self, Self::Duet | Self::Tempo) {
             draw[6] = 0x60 + (id % 91);
         }
         if relay {
