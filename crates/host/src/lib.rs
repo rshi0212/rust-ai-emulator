@@ -1,5 +1,7 @@
 //! Local adapter for the diagnostic profile. Each process owns one session.
 
+mod probes;
+
 use rae_protocol::{Step, HELLO};
 use rae_session::{Machine, Session};
 use std::fmt::Write as _;
@@ -48,6 +50,7 @@ pub fn serve_mode(
     let mut session = Session::new(console);
     let mut slots: Vec<Session<Console>> = Vec::new();
     let mut branch = 0u64;
+    let mut probes = probes::Probes::default();
     if research {
         writeln!(output, "RAE/1 RESEARCH RAM 2048")?;
     } else {
@@ -97,6 +100,16 @@ pub fn serve_mode(
                     .collect();
                 writeln!(output, "VIDEO {} 256 240 {encoded}", session.boundary())?;
             }
+            ["PROBE", args @ ..] if research => match probes.run(args, branch, &slots) {
+                Ok((receipt, bytes)) => {
+                    let mut hex = String::with_capacity(bytes.len() * 2);
+                    for byte in bytes {
+                        write!(hex, "{byte:02x}").unwrap();
+                    }
+                    writeln!(output, "{receipt} {hex}")?;
+                }
+                Err(reason) => writeln!(output, "ERR {reason}")?,
+            },
             ["SAVE"] if research => {
                 if slots.len() == 4 {
                     writeln!(output, "ERR Slots")?;
@@ -196,6 +209,13 @@ fn route(session: &mut Session<Console>, words: &[&str]) -> Option<(u32, u32)> {
     let ["ROUTE", id, start, raw] = words else {
         return None;
     };
+    let keys = decode(raw)?;
+    let id = id.parse().ok()?;
+    let end = session.route(id, start.parse().ok()?, &keys).ok()?;
+    Some((id, end))
+}
+
+fn decode(raw: &str) -> Option<Vec<u8>> {
     if raw.is_empty()
         || raw.len() > 96
         || raw.len() % 2 != 0
@@ -203,14 +223,15 @@ fn route(session: &mut Session<Console>, words: &[&str]) -> Option<(u32, u32)> {
     {
         return None;
     }
-    let id = id.parse().ok()?;
     let keys = (0..raw.len())
         .step_by(2)
         .map(|i| u8::from_str_radix(&raw[i..i + 2], 16))
         .collect::<Result<Vec<u8>, _>>()
         .ok()?;
-    let end = session.route(id, start.parse().ok()?, &keys).ok()?;
-    Some((id, end))
+    if keys.iter().any(|k| k & 0x30 == 0x30 || k & 0xc0 == 0xc0) {
+        return None;
+    }
+    Some(keys)
 }
 
 #[test]

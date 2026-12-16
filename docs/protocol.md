@@ -82,3 +82,7 @@ stateDiagram-v2
 ## 第九轮 · EVENTS
 
 普通模式下，单行 `EVENTS` 成功返回 `EVENTS n b1,p1,a1 ... bn,pn,an`。n 为当前累计帧数，范围为 1 至 64。按时间顺序每帧有一组三个十进制数。b 为相对上一边界变化的 RAM 字节数，p 为相对上一边界变化的调色板索引像素数，a 为本帧非零 PCM 采样数。第 1 帧以冷启动边界 0 为基准。未推进时返回 `ERR NoFrame`，超过 64 帧返回 `ERR Window`，研究模式返回 `ERR Syntax`。回放失败只返回 `DIVERGED i`。查询不封存、不消耗输入编号，仍需单独发送 SEAL。
+
+## 第十四轮 · 研究试按
+
+研究模式可用 `PROBE branch id slot reuse hex` 从不可变 SAVE 槽发起只读分支。完整响应、缓存范围、试验预算和错误语义见[第十四轮说明](fourteenth-round.md)。普通比赛模式拒绝该命令。
