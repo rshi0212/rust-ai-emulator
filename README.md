@@ -4,11 +4,11 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
-> **项目阶段 · 第十二轮 · Tempo 连续动作与松键时机**
+> **项目阶段 · 第十三轮 · Weave 自主发现连续动作**
 >
-> 原创卡带 Tempo 要求按住一个键、松开一段时间，再按另一个键。三段动作都在卡带内逐帧判断。已测试两份外部 NES 音频诊断程序的手柄、画面、音频和重放。已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。尚未验证通用商业游戏兼容性。
+> 原创卡带 Weave 把单键、双键、长按和空帧混合在不同长度的动作里，支持顺序变化、阶段回退和失败终点。已测试两份外部 NES 音频诊断程序的手柄、画面、音频和重放。已实现 151 个官方操作码、基础 PPU 图形、单手柄逐帧执行、RAM 与画面读取、重放及研究分支。尚未验证通用商业游戏兼容性。
 
-**[运行 Tempo](docs/twelfth-round.md) · [运行 Duet](docs/eleventh-round.md) · [生成 Relay](docs/tenth-round.md) · [逐帧观测](docs/ninth-round.md) · [批量按键和外部测试](docs/eighth-round.md) · [生成 NES 样本](docs/seventh-round.md) · [运行两关实验](docs/sixth-round.md) · [验证延迟输入和 DMC](docs/fifth-round.md) · [运行音画实验](docs/fourth-round.md) · [运行第三轮挑战](docs/third-round.md) · [画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行 Weave](docs/thirteenth-round.md) · [运行 Tempo](docs/twelfth-round.md) · [运行 Duet](docs/eleventh-round.md) · [生成 Relay](docs/tenth-round.md) · [逐帧观测](docs/ninth-round.md) · [批量按键和外部测试](docs/eighth-round.md) · [生成 NES 样本](docs/seventh-round.md) · [运行两关实验](docs/sixth-round.md) · [验证延迟输入和 DMC](docs/fifth-round.md) · [运行音画实验](docs/fourth-round.md) · [运行第三轮挑战](docs/third-round.md) · [画面与研究分支](docs/second-round.md) · [首轮逐步实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [宿主](crates/host/src/lib.rs)、[会话](crates/session/src/lib.rs) 或 [NES 平台](platforms/nes/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 

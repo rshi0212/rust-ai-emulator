@@ -80,7 +80,13 @@ jobs:
             target/release/rae-host --make-rom weave "$id" "target/weave/weave-$id.nes"
           done
           cd target/weave
-          sha256sum *.nes | tee SHA256SUMS
+          cat > SHA256SUMS <<'SHA'
+          a0fd124cb806643792d3fb4683a9f5a0286de9358753813a075737415dbac99b  weave-101.nes
+          957151ed11f1a9a97deffad85149bd5f67883a9155f92a63aeddb2ad31b5c7d4  weave-202.nes
+          fb6a3b784c598960589f603695544907f7d22b17dfff939fadb46a2ee4ec4b09  weave-37.nes
+          a85122a1549e86a80f7d2f3a059586345eaaf0c3aca13c860c4d1b3fd01603de  weave-47.nes
+          SHA
+          sha256sum -c SHA256SUMS
       - name: Verify formatting
         if: always()
         run: |

@@ -48,8 +48,19 @@ pub(super) fn program(code: &mut Vec<u8>, prg: &mut [u8], id: u8, mirror: u8) {
     ]);
     if id >= 128 {
         code.extend([
-            0xc9, trap(id), 0xd0, 9, // never part of a phrase
-            0xa0, 4, 0xa2, 0, 0x86, cue, 0x4c, 0, 0x81,
+            0xc9,
+            trap(id),
+            0xd0,
+            9, // never part of a phrase
+            0xa0,
+            4,
+            0xa2,
+            0,
+            0x86,
+            cue,
+            0x4c,
+            0,
+            0x81,
         ]);
     }
     code.extend([
@@ -108,10 +119,10 @@ mod tests {
     fn all_patterns_are_legal_and_a_transfer_can_reorder_whole_phrases() {
         for id in 0..=255 {
             let parts = phrases(id);
-            assert!(parts.iter().flatten().all(|&k| k != trap(id)
-                && k.count_ones() <= 2
-                && k != 48
-                && k != 192));
+            assert!(parts
+                .iter()
+                .flatten()
+                .all(|&k| k != trap(id) && k.count_ones() <= 2 && k != 48 && k != 192));
         }
         let mut old = phrases(37);
         old.rotate_left(1);
