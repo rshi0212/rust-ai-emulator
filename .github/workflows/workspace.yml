@@ -66,7 +66,12 @@ jobs:
             target/release/rae-host --make-rom tempo "$id" "target/tempo/tempo-$id.nes"
           done
           cd target/tempo
-          sha256sum *.nes | tee SHA256SUMS
+          cat > SHA256SUMS <<'SHA'
+          0ec997697f13c3daa52a914d7b81363d1debe7c54d7ad7a2c9b5e9b6bb583802  tempo-101.nes
+          246f93d9ac35066165e44426c929072bd9bcd8c942bba9050ffe094a9e95d802  tempo-37.nes
+          963b499ca5ac0201be0b78e62bf230629adc7f7da2e4990d0cb9868d181695c1  tempo-47.nes
+          SHA
+          sha256sum -c SHA256SUMS
       - name: Verify formatting
         if: always()
         run: |
