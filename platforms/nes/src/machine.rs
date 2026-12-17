@@ -32,7 +32,7 @@ impl Nes {
 
     pub fn frame(&mut self, buttons: u8) -> Result<(), Error> {
         self.bus.second = None;
-        self.advance(buttons)
+        self.advance(buttons, None)
     }
 
     /// Advance one frame with both serial controllers connected. Both bytes
@@ -40,10 +40,22 @@ impl Nes {
     /// Use consistently for a two-player run. Calling frame disconnects P2.
     pub fn frame_with_pads(&mut self, first: u8, second: u8) -> Result<(), Error> {
         self.bus.second.get_or_insert_default().buttons = second;
-        self.advance(first)
+        self.advance(first, None)
     }
 
-    fn advance(&mut self, buttons: u8) -> Result<(), Error> {
+    /// Advance exactly as [`Self::frame_with_pads`] and return a 256 × 240
+    /// palette-index image sampled at the start of each visible scanline.
+    /// Register writes take effect at instruction granularity. Changes within
+    /// a line and the PPU's internal scroll reloads are not simulated here.
+    pub fn frame_with_scanlines(&mut self, first: u8, second: u8) -> Result<Vec<u8>, Error> {
+        self.bus.second.get_or_insert_default().buttons = second;
+        let mut pixels = vec![0; crate::ppu::WIDTH * crate::ppu::HEIGHT];
+        self.advance(first, Some(&mut pixels))?;
+        Ok(pixels)
+    }
+
+    fn advance(&mut self, buttons: u8, mut capture: Option<&mut [u8]>) -> Result<(), Error> {
+        let mut next = 0;
         self.bus.apu.pcm.clear();
         self.bus.pad.buttons = buttons;
         loop {
@@ -65,6 +77,9 @@ impl Nes {
             }
             let cart = &self.bus.cart;
             cycles += self.bus.apu.advance(cycles, |addr| cart.byte(addr));
+            if let Some(pixels) = capture.as_deref_mut() {
+                self.bus.ppu.capture(cart, cycles, &mut next, pixels);
+            }
             if self.bus.ppu.advance(cycles, &mut self.bus.cart) {
                 return Ok(());
             }
@@ -111,4 +126,18 @@ fn second_controller_survives_forks_and_disconnects_on_single_input() {
     nes.frame(0).unwrap();
     assert!(nes.bus.second.is_none());
     assert!(fork.bus.second.is_some());
+}
+
+#[test]
+fn scanline_capture_and_plain_frames_have_identical_machine_state() {
+    let mut n = Nes::cold(crate::load(&crate::diagnostic_image()).unwrap());
+    let mut other = n.clone();
+    for (first, second) in [(0, 0), (1, 2), (32, 16), (0, 128), (255, 0)] {
+        let view = n.frame_with_scanlines(first, second).unwrap();
+        other.frame_with_pads(first, second).unwrap();
+        assert_eq!(view.len(), 256 * 240);
+        assert!(view.iter().all(|p| *p < 64));
+        assert_eq!(n, other);
+        assert_eq!(n.video(), other.video());
+    }
 }

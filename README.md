@@ -4,6 +4,8 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
+**分屏卷轴取景**　Rust 接口 [`Nes::frame_with_scanlines(p1, p2)`](platforms/nes/src/machine.rs) 在推进双手柄一帧时按可见行采样，返回 256 × 240 个六位调色板索引。适合在一帧内切换远景、赛道与计分栏卷轴的程序。寄存器写入按 CPU 指令近似，未模拟行内变化及 PPU 内部卷轴重载。`video()` 仍返回当前寄存器下的整帧快照。
+
 **临时卡带内存**　Rust 接口 [`rae_nes::ines::load_volatile`](platforms/nes/src/ines.rs) 可单独启用两类带电池标记的 NTSC 卡带。iNES NROM 按 8 KiB 工作内存加载，NES 2.0 MMC1 仅接受子板 0、8 KiB PRG NVRAM 和 CHR ROM。每次加载清零，快照写入独立，退出时不保存。默认 `load` 和命令行宿主沿用原有限制。
 
 **双人实验**　Rust 核心的 `Nes::frame_with_pads(first, second)` 在同一帧接收两只手柄，最低位至最高位依次为 A、B、Select、Start、上、下、左、右。两路共享锁存信号，独立读出。双人回放应全程使用此接口。调用 `frame` 会断开二号手柄。现有宿主协议仍为单手柄。

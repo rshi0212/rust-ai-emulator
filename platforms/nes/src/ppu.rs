@@ -265,48 +265,69 @@ impl Ppu {
     /// A read-only snapshot, one six-bit palette index per pixel.
     pub fn render(&self, cart: &Cartridge) -> Vec<u8> {
         let mut pixels = vec![0; WIDTH * HEIGHT];
+        for (y, line) in pixels.chunks_exact_mut(WIDTH).enumerate() {
+            self.render_line(cart, y, line);
+        }
+        pixels
+    }
+
+    /// Approximate the visible registers once per row. The CPU instruction
+    /// (possibly including DMA) may span several lines, or the frame end.
+    pub(crate) fn capture(
+        &self,
+        cart: &Cartridge,
+        cycles: u16,
+        next: &mut usize,
+        pixels: &mut [u8],
+    ) {
+        let end = self.dot + u32::from(cycles) * 3;
+        while *next < HEIGHT && (*next as u32 * 341 + 1) <= end {
+            let i = *next * WIDTH;
+            self.render_line(cart, *next, &mut pixels[i..i + WIDTH]);
+            *next += 1;
+        }
+    }
+
+    fn render_line(&self, cart: &Cartridge, y: usize, line: &mut [u8]) {
         let height = if self.ctrl & 32 != 0 { 16 } else { 8 };
         let filter = if self.mask & 1 != 0 { 0x30 } else { 0x3f };
-        for (y, line) in pixels.chunks_exact_mut(WIDTH).enumerate() {
-            let mut occupied = [false; WIDTH];
-            for (x, slot) in line.iter_mut().enumerate() {
-                *slot = self.background(cart, x, y) as u8;
-            }
-            if self.mask & 16 != 0 {
-                let mut count = 0;
-                for obj in self.oam.chunks_exact(4) {
-                    let top = obj[0] as usize + 1;
-                    if y < top || y >= top + height {
+        let mut occupied = [false; WIDTH];
+        for (x, slot) in line.iter_mut().enumerate() {
+            *slot = self.background(cart, x, y) as u8;
+        }
+        if self.mask & 16 != 0 {
+            let mut count = 0;
+            for obj in self.oam.chunks_exact(4) {
+                let top = obj[0] as usize + 1;
+                if y < top || y >= top + height {
+                    continue;
+                }
+                count += 1;
+                if count > 8 {
+                    break;
+                }
+                let attr = obj[2];
+                let (tile, row) = self.sprite_tile(obj, height, y - top);
+                for offset in 0..8 {
+                    let x = obj[3] as usize + offset;
+                    if x >= WIDTH || occupied[x] || (x < 8 && self.mask & 4 == 0) {
                         continue;
                     }
-                    count += 1;
-                    if count > 8 {
-                        break;
+                    let col = if attr & 64 == 0 { offset } else { 7 - offset };
+                    let dot = Self::pattern(cart, tile, col, row);
+                    if dot == 0 {
+                        continue;
                     }
-                    let attr = obj[2];
-                    let (tile, row) = self.sprite_tile(obj, height, y - top);
-                    for offset in 0..8 {
-                        let x = obj[3] as usize + offset;
-                        if x >= WIDTH || occupied[x] || (x < 8 && self.mask & 4 == 0) {
-                            continue;
-                        }
-                        let col = if attr & 64 == 0 { offset } else { 7 - offset };
-                        let dot = Self::pattern(cart, tile, col, row);
-                        if dot == 0 {
-                            continue;
-                        }
-                        occupied[x] = true;
-                        if attr & 32 == 0 || line[x] == 0 {
-                            line[x] = 16 + (attr & 3) * 4 + dot as u8;
-                        }
+                    occupied[x] = true;
+                    if attr & 32 == 0 || line[x] == 0 {
+                        line[x] = 16 + (attr & 3) * 4 + dot as u8;
                     }
                 }
             }
-            for pixel in line {
-                *pixel = self.palette[*pixel as usize] & filter;
-            }
         }
-        pixels
+        for pixel in line {
+            *pixel = self.palette[*pixel as usize] & filter;
+        }
     }
 }
 
@@ -314,6 +335,41 @@ impl Ppu {
 mod tests {
     use super::*;
     use crate::{diagnostic_image, load};
+
+    #[test]
+    fn captured_rows_retain_scroll_at_their_own_start() {
+        let mut rom = diagnostic_image();
+        // Tile 0 is blank, tile 1 is solid colour 1.
+        rom[16 + 16384..].fill(0);
+        rom[16 + 16384 + 16..16 + 16384 + 24].fill(255);
+        let mut cart = load(&rom).unwrap();
+        let mut p = Ppu::new();
+        p.mask = 10;
+        p.nametable[1] = 1;
+        p.palette[1] = 42;
+        let mut pixels = vec![99; WIDTH * HEIGHT];
+        let mut next = 0;
+        p.capture(&cart, 1, &mut next, &mut pixels);
+        assert_eq!(next, 1);
+        p.tick(1);
+        p.write(5, 8, &mut cart);
+        p.write(5, 0, &mut cart);
+        p.capture(&cart, 513, &mut next, &mut pixels);
+        assert_eq!(next, 5);
+        assert_eq!(
+            &pixels[..16],
+            &[0, 0, 0, 0, 0, 0, 0, 0, 42, 42, 42, 42, 42, 42, 42, 42]
+        );
+        for y in 1..5 {
+            assert_eq!(&pixels[y * WIDTH..y * WIDTH + 8], &[42; 8]);
+        }
+        assert_eq!(pixels[5 * WIDTH], 99);
+        p.dot = FRAME - 3;
+        next = HEIGHT;
+        p.capture(&cart, 5, &mut next, &mut pixels);
+        assert_eq!(next, HEIGHT);
+        assert_eq!(pixels[0], 0);
+    }
 
     #[test]
     fn status_and_nmi_have_distinct_lifetimes() {
