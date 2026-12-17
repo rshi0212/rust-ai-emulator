@@ -4,6 +4,8 @@
 
 *An original Rust emulator for reproducible game experiments, starting with the NES.*
 
+**临时卡带内存**　Rust 接口 [`rae_nes::ines::load_volatile`](platforms/nes/src/ines.rs) 可单独启用两类带电池标记的 NTSC 卡带。iNES NROM 按 8 KiB 工作内存加载，NES 2.0 MMC1 仅接受子板 0、8 KiB PRG NVRAM 和 CHR ROM。每次加载清零，快照写入独立，退出时不保存。默认 `load` 和命令行宿主沿用原有限制。
+
 **双人实验**　Rust 核心的 `Nes::frame_with_pads(first, second)` 在同一帧接收两只手柄，最低位至最高位依次为 A、B、Select、Start、上、下、左、右。两路共享锁存信号，独立读出。双人回放应全程使用此接口。调用 `frame` 会断开二号手柄。现有宿主协议仍为单手柄。
 
 > **项目阶段 · 第十四轮 · 研究快照与分支试按**

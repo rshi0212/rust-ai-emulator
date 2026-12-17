@@ -170,9 +170,14 @@ impl Cartridge {
         self.remap();
         Ok(())
     }
+    pub(crate) fn enable_nrom_ram(&mut self) {
+        debug_assert_eq!(self.board, Mapper::Nrom);
+        self.wram = Some(Arc::new([0; 8192]));
+    }
     pub(crate) fn read_ram(&self, addr: u16) -> Result<u8, Error> {
         let ram = self.wram.as_ref().ok_or(Error::Read(addr))?;
         let enabled = match &self.registers {
+            Registers::Fixed => true,
             Registers::One(r) => r.ram(),
             Registers::Three(r) => r.readable(),
             _ => false,
@@ -186,6 +191,7 @@ impl Cartridge {
     pub(crate) fn write_ram(&mut self, addr: u16, v: u8) -> Result<(), Error> {
         let ram = self.wram.as_mut().ok_or(Error::Write(addr))?;
         let enabled = match &self.registers {
+            Registers::Fixed => true,
             Registers::One(r) => r.ram(),
             Registers::Three(r) => r.writable(),
             _ => false,
