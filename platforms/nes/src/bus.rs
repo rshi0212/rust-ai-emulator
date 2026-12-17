@@ -10,6 +10,7 @@ pub(crate) struct Bus {
     pub ppu: Ppu,
     pub apu: crate::apu::Apu,
     pub dma: bool,
+    pub nrom_writes: Option<Vec<(u16, u8)>>,
 }
 
 impl Bus {
@@ -22,6 +23,7 @@ impl Bus {
             ppu: Ppu::new(),
             apu: crate::apu::Apu::new(),
             dma: false,
+            nrom_writes: None,
         }
     }
 
@@ -57,7 +59,14 @@ impl Bus {
             }
             0x4000..=0x4013 | 0x4015 | 0x4017 => self.apu.write(addr, value),
             0x6000..=0x7fff => self.cart.write_ram(addr, value)?,
-            0x8000..=0xffff => self.cart.select(addr, value)?,
+            0x8000..=0xffff => {
+                if let Some(writes) = &mut self.nrom_writes {
+                    debug_assert_eq!(self.cart.mapper(), crate::Mapper::Nrom);
+                    writes.push((addr, value));
+                } else {
+                    self.cart.select(addr, value)?;
+                }
+            }
             _ => return Err(Error::Write(addr)),
         }
         Ok(())

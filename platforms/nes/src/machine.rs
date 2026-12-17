@@ -18,6 +18,26 @@ impl Nes {
         }
     }
 
+    /// Start an NROM-only trial that records CPU writes to the fixed PRG
+    /// ROM instead of stopping. Nothing is mapped to latch those writes.
+    /// Cartridge RAM and unsupported bus addresses keep their usual rules.
+    /// Other boards must use [`Self::cold`] so mapper writes cannot be lost.
+    pub fn cold_nrom_bus(cart: Cartridge) -> Result<Self, Error> {
+        if cart.mapper() != crate::Mapper::Nrom {
+            return Err(Error::UnsupportedBoard);
+        }
+        let mut nes = Self::cold(cart);
+        nes.bus.nrom_writes = Some(Vec::new());
+        Ok(nes)
+    }
+
+    /// Address and CPU value for each attempted PRG write in execution order
+    /// during the most recent frame, or `None` in strict mode. The core does
+    /// not simulate dummy writes or the electrical result of bus conflicts.
+    pub fn nrom_writes(&self) -> Option<&[(u16, u8)]> {
+        self.bus.nrom_writes.as_deref()
+    }
+
     pub fn ram(&self) -> &[u8; 2048] {
         &self.bus.ram
     }
@@ -55,6 +75,9 @@ impl Nes {
     }
 
     fn advance(&mut self, buttons: u8, mut capture: Option<&mut [u8]>) -> Result<(), Error> {
+        if let Some(writes) = &mut self.bus.nrom_writes {
+            writes.clear();
+        }
         let mut next = 0;
         self.bus.apu.pcm.clear();
         self.bus.pad.buttons = buttons;
@@ -140,4 +163,47 @@ fn scanline_capture_and_plain_frames_have_identical_machine_state() {
         assert_eq!(n, other);
         assert_eq!(n.video(), other.video());
     }
+}
+
+#[test]
+fn nrom_bus_logs_stores_in_order_preserves_rom_and_resets_each_frame() {
+    let mut bytes = crate::diagnostic_image();
+    // STA $8000, STA $ffff, then read the unchanged reset instruction.
+    let code = [
+        0xa9, 7, 0x8d, 0, 0x80, 0x8d, 0xff, 0xff, 0xad, 0, 0x80, 0x85, 4, 0x4c, 13, 0x80,
+    ];
+    bytes[16..16 + code.len()].copy_from_slice(&code);
+    let cart = crate::load(&bytes).unwrap();
+    let mut strict = Nes::cold(cart.clone());
+    assert_eq!(strict.nrom_writes(), None);
+    assert_eq!(strict.frame(0), Err(Error::Write(0x8000)));
+    let mut n = Nes::cold_nrom_bus(cart.clone()).unwrap();
+    n.frame_with_scanlines(0, 0).unwrap();
+    let mut fork = n.clone();
+    assert_eq!(n.ram()[4], 0xa9);
+    assert_eq!(n.bus.cart, cart);
+    n.frame_with_pads(0, 0).unwrap();
+    assert!(n.nrom_writes().unwrap().is_empty());
+    assert_eq!(fork.nrom_writes().unwrap(), &[(0x8000, 7), (0xffff, 7)]);
+    fork.frame_with_pads(0, 0).unwrap();
+    assert_eq!(n, fork);
+}
+
+#[test]
+fn nrom_bus_still_checks_ram_expansion_and_other_boards() {
+    let mut bytes = crate::diagnostic_image();
+    let mut n = Nes::cold_nrom_bus(crate::load(&bytes).unwrap()).unwrap();
+    assert_eq!(n.bus.write(0x6000, 4), Err(Error::Write(0x6000)));
+    assert_eq!(n.bus.write(0x5000, 4), Err(Error::Write(0x5000)));
+    assert_eq!(n.bus.read(0x5000), Err(Error::Read(0x5000)));
+    bytes[6] = 2;
+    let mut battery = Nes::cold_nrom_bus(crate::ines::load_volatile(&bytes).unwrap()).unwrap();
+    battery.bus.write(0x7fff, 6).unwrap();
+    assert_eq!(battery.bus.read(0x7fff), Ok(6));
+    assert!(battery.nrom_writes().unwrap().is_empty());
+    bytes[6] = 0x30;
+    assert_eq!(
+        Nes::cold_nrom_bus(crate::load(&bytes).unwrap()),
+        Err(Error::UnsupportedBoard)
+    );
 }
